@@ -1,0 +1,38 @@
+# Development roadmap
+
+Each phase ends with a review and the user's explicit approval before the next starts.
+
+## Phase 1 — Discovery and planning ✅
+Requirements interview, stack, architecture, design direction, roadmap.
+
+## Phase 2 — Foundation ✅ (awaiting review)
+- Git repository, `.gitignore`.
+- Cargo workspace: `backpack-core` (status contract + tests) and the Tauri shell.
+- Svelte UI with the design system and every state screen against preview data.
+- Custom title bar, fixed 420×560 dark window, strict CSP, minimal capabilities.
+- Documentation and `CLAUDE.md`.
+
+## Phase 3 — Google Drive integration
+- `docs/GOOGLE_SETUP.md`: Cloud project, OAuth desktop client, publish to Production.
+- OAuth loopback + PKCE; Credential Manager storage; refresh.
+- `DriveApi` trait + `HttpDrive` (no destructive methods); fake Drive for tests.
+- Destination creation (`Backpack / <folder>`), adoption prompt, trashed-folder detection.
+
+## Phase 4 — Backup engine
+- SQLite store and migrations; scanner; watcher; planner; upload workers.
+- Stability check, MD5 verification, resumable uploads persisted across restarts.
+- Renames via file ID; keep-forever on Drive-edited copies; exclusions; issues.
+- Backoff, rate limits, offline and metered handling; periodic and wake-up scans.
+
+## Phase 5 — UI integration
+- Wire snapshots and actions through Tauri commands/events.
+- Tray (glyph + badges, Open / Pause / Quit), hide-to-tray on close, single instance.
+- Start-at-login, notifications for problems, Settings actions.
+- Visual refinement in the real window.
+
+## Phase 6 — Testing and hardening
+The 12 required one-way safety tests, restart/recovery, network failure, large trees,
+performance, security review.
+
+## Phase 7 — Packaging and release
+Final app icon, NSIS installer, release notes.

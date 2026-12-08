@@ -1,0 +1,34 @@
+# Build output
+/target/
+/dist/
+/src-tauri/gen/schemas/
+node_modules/
+
+# Local secrets — never commit (see docs/SECURITY.md)
+.env
+.env.*
+!.env.example
+/secrets/
+client_secret*.json
+*.pem
+*.key
+
+# User data, databases and logs produced during development
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+logs/
+
+# Tooling and OS noise
+.taste-skill/
+shots/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store

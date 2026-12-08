@@ -1,0 +1,20 @@
+/*
+ * Only the Latin subsets: the interface is English-only, so the other
+ * scripts' files would just add weight to the installer.
+ */
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url("../../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+/* Roboto Medium, required by Google's sign-in button guidelines. */
+@font-face {
+  font-family: "Roboto";
+  font-style: normal;
+  font-display: block;
+  font-weight: 500;
+  src: url("../../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2") format("woff2");
+}
