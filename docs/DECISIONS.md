@@ -46,3 +46,32 @@ adds the tray, when it becomes hide-to-tray.
 in their own colours). Its page rules (heroes, photographs, one section per screen, the
 web checker) do not apply to a 420×560 utility. Deliberate deviation: 14px body text and
 36px controls, the Windows desktop norm, instead of the skill's 16px / 44px web sizes.
+
+## D10 — OAuth written by hand instead of the `oauth2` crate (2026-12-08, Phase 3)
+Deviation from the Phase 1 plan, made because the needed flow is small (PKCE, loopback,
+code exchange, refresh — ~250 lines) and the `oauth2` crate brings its own HTTP adapter
+and a second set of types to map. Every step is unit-tested against a mock token endpoint,
+including PKCE against the RFC 7636 test vector. One dependency fewer.
+
+## D11 — HTTP: `reqwest` 0.13 with rustls and the Windows certificate store (Phase 3)
+reqwest's default `rustls` feature uses `aws-lc-rs` and `rustls-platform-verifier`, so TLS
+certificates are verified against Windows' own trust store (works behind corporate
+proxies, follows Windows updates). No OpenSSL. The production client is HTTPS-only.
+
+## D12 — Credential Manager via `keyring-core` + `windows-native-keyring-store` (Phase 3)
+`keyring` 4 split into a core and per-platform stores; using the two pieces directly keeps
+only the Windows store. Persistence `Local`: the token never roams to other machines.
+
+## D13 — Data location `%APPDATA%\Backpack` (Phase 3)
+Database, logs and the user's `google-client.json` live in `%APPDATA%\Backpack`, a name the
+user can find (rather than Tauri's `%APPDATA%\app.backpack.desktop`). The shell passes this
+path explicitly in Phase 5.
+
+## D14 — SQLite introduced in Phase 3 for the backup set (Phase 3)
+The Drive destination ID must survive restarts as soon as it exists, so the store starts
+now with one table; Phase 4 adds tables as new migrations (`PRAGMA user_version`).
+`rusqlite` with bundled SQLite, WAL, `synchronous=FULL`.
+
+## D15 — "Backup folder is gone" is its own state (Phase 3)
+A destination deleted forever (or no longer visible) is distinct from one in the trash: the
+user cannot restore it, so the only action offered is "Start a new backup folder".

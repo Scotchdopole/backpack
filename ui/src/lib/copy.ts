@@ -90,6 +90,12 @@ export function describe(snapshot: StatusSnapshot, now: number): StateCopy {
             detail: "Restore it in Google Drive to continue, or start a new backup folder.",
             tone: "attention",
           };
+        case "destinationMissing":
+          return {
+            title: "Your backup folder is gone from Drive",
+            detail: "It may have been deleted forever. Start a new backup folder to keep backing up.",
+            tone: "attention",
+          };
         case "unreadableFiles": {
           const n = state.reason.count;
           return {

@@ -70,6 +70,9 @@ pub enum Attention {
     DriveFull,
     /// The backup folder was moved to Drive's trash.
     DestinationTrashed,
+    /// The backup folder is gone from Drive (deleted forever, or no longer
+    /// visible to Backpack).
+    DestinationMissing,
     /// Some files could not be read for a long time (locked, never stable).
     UnreadableFiles { count: u32 },
 }

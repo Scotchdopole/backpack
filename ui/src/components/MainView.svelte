@@ -88,6 +88,8 @@
         {:else if state.reason.kind === "destinationTrashed"}
           <Button variant="primary" onclick={() => act("startNewBackup")}>Start a new backup folder</Button>
           <Button onclick={() => act("openDriveTrash")}>Open trash</Button>
+        {:else if state.reason.kind === "destinationMissing"}
+          <Button variant="primary" onclick={() => act("startNewBackup")}>Start a new backup folder</Button>
         {:else}
           <Button onclick={() => act("showDetails")}>Show files</Button>
         {/if}

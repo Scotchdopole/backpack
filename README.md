@@ -4,8 +4,8 @@ A small Windows 11 utility that keeps a one-way backup of a folder in Google Dri
 Choose a folder, connect Google Drive, and Backpack uploads everything and keeps the copy
 current. Nothing is ever deleted from Drive, and nothing comes back from it.
 
-> Status: Phase 2 (foundation). The interface is designed; Google Drive and the backup
-> engine arrive in Phases 3 and 4. See `docs/DEVELOPMENT_ROADMAP.md`.
+> Status: Phase 3 (Google Drive integration). Sign-in and Drive access work as tested
+> library code; the backup engine arrives in Phase 4. Google setup: `docs/GOOGLE_SETUP.md`. See `docs/DEVELOPMENT_ROADMAP.md`.
 
 ## Develop
 

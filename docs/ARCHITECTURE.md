@@ -1,6 +1,6 @@
 # Backpack — Architecture
 
-Status: Phase 2 (foundation). Sections marked *planned* describe the approved design for
+Status: Phase 3 (Google Drive integration). Sections marked *planned* describe the approved design for
 later phases; update them as the code lands.
 
 ## Shape
@@ -26,14 +26,15 @@ visible changes; the interface renders it and nothing else. The TypeScript mirro
 User intents flow the other way as `Action`s (`ui/src/lib/actions.ts`), which become Tauri
 commands in Phase 3–5.
 
-## Core modules *(planned)*
+## Core modules
 
 | Module | Responsibility |
 |---|---|
-| `config` | Non-secret settings (JSON in `%APPDATA%\Backpack`) |
-| `auth` | OAuth 2.0 loopback + PKCE + state; refresh; token in Windows Credential Manager |
-| `drive` | `DriveApi` trait, `HttpDrive` implementation, retry/backoff, resumable uploads |
-| `store` | SQLite (WAL) schema, migrations, queries |
+| `auth` *(exists)* | OAuth 2.0 loopback + PKCE + state; refresh; refresh token in Windows Credential Manager |
+| `drive` *(exists: metadata)* | `DriveApi` trait, `HttpDrive`, retry/backoff, in-memory `FakeDrive` for tests. Uploads arrive in Phase 4. |
+| `destination` *(exists)* | Find or create `Backpack / <folder>`; detect trashed/missing; "(2)" naming for a fresh one |
+| `store` *(exists: backup set)* | SQLite (WAL, FULL sync), migrations by `user_version` |
+| `config` | Non-secret settings (start at login) |
 | `scan` | Initial and periodic reconciliation scans (size + mtime first, MD5 only when needed) |
 | `watch` | `notify` events → hints for the scanner; overflow triggers a full scan |
 | `plan` | Pure functions: local change + stored record → action. One-way rules live here. |
@@ -41,16 +42,29 @@ commands in Phase 3–5.
 | `engine` | Orchestration, state machine, pause, network conditions, snapshots |
 | `status` | The UI contract *(exists)* |
 
-## One-way by construction *(planned, binding)*
+## One-way by construction *(binding)*
 
-- The `DriveApi` trait has **no** delete, trash, empty-trash or download methods. They
-  cannot be called because they do not exist.
+- The `DriveApi` trait (`crates/core/src/drive/mod.rs`) has **no** delete, trash,
+  empty-trash or download methods. They cannot be called because they do not exist.
+  Phase 3 methods: account email, get, list children, find folders, create folder.
 - Content is only ever written to Drive file IDs recorded in Backpack's own database.
 - The only metadata changes are: create folder, rename/move a Backpack-created file,
   mark a revision `keepForever`.
 - Tests assert these invariants against the fake Drive.
 
-## Persistent state *(planned)*
+## Google sign-in
+
+1. Bind `127.0.0.1:0`; build the authorization URL (scope `drive.file`, PKCE S256, random
+   `state`, `access_type=offline`, `prompt=consent`); open the system browser.
+2. Accept only the redirect whose `state` matches; ignore stray requests.
+3. Exchange the code with the verifier; refuse if `drive.file` was not granted.
+4. Save the refresh token in Credential Manager; keep access tokens in memory, refreshed
+   60 s before expiry under one lock. `invalid_grant` deletes the token → "Sign in again".
+
+Files: `%APPDATA%\Backpack\google-client.json` (the user's OAuth client, see
+`GOOGLE_SETUP.md`) and, from Phase 4, `backpack.sqlite` and logs in the same folder.
+
+## Persistent state
 
 | Table | Holds |
 |---|---|

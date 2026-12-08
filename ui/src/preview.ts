@@ -27,6 +27,7 @@ const states: Record<string, BackupState> = {
   signInAgain: { kind: "needsAttention", reason: { kind: "signInAgain" } },
   driveFull: { kind: "needsAttention", reason: { kind: "driveFull" } },
   destinationTrashed: { kind: "needsAttention", reason: { kind: "destinationTrashed" } },
+  destinationMissing: { kind: "needsAttention", reason: { kind: "destinationMissing" } },
   unreadableFiles: { kind: "needsAttention", reason: { kind: "unreadableFiles", count: 2 } },
 };
 

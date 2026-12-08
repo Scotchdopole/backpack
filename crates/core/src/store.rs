@@ -1,0 +1,156 @@
+//! Backpack's persistent state, in SQLite.
+//!
+//! Phase 3 holds only the backup set (local folder ↔ Drive destination).
+//! Phase 4 adds per-file records and upload sessions as new migrations.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::destination::Destination;
+use crate::drive::DriveId;
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("database error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("the folder path cannot be stored because it is not valid Unicode")]
+    NonUnicodePath,
+}
+
+/// The local folder being backed up and where it goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupSet {
+    pub id: i64,
+    pub local_root: PathBuf,
+    pub destination: Option<Destination>,
+}
+
+pub struct Store {
+    conn: Connection,
+}
+
+/// Each entry upgrades the schema by one version. Never edit a shipped entry;
+/// append a new one.
+const MIGRATIONS: &[&str] = &[
+    // 1: the backup set.
+    "CREATE TABLE backup_sets (
+        id                 INTEGER PRIMARY KEY,
+        local_root         TEXT NOT NULL,
+        drive_folder_id    TEXT,
+        drive_display_path TEXT,
+        created_at         INTEGER NOT NULL DEFAULT (unixepoch())
+    ) STRICT;",
+];
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self, StoreError> {
+        Self::init(Connection::open(path)?)
+    }
+
+    pub fn open_in_memory() -> Result<Self, StoreError> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self, StoreError> {
+        // WAL survives crashes; FULL sync favours durability over speed.
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "FULL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        let mut store = Self { conn };
+        store.migrate()?;
+        Ok(store)
+    }
+
+    fn migrate(&mut self) -> Result<(), StoreError> {
+        let current: i64 = self.conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        for (version, sql) in (1_i64..).zip(MIGRATIONS).skip_while(|(version, _)| *version <= current) {
+            let tx = self.conn.transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", version)?;
+            tx.commit()?;
+        }
+        Ok(())
+    }
+
+    /// The current backup set (v1 has at most one in use: the newest).
+    pub fn backup_set(&self) -> Result<Option<BackupSet>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, local_root, drive_folder_id, drive_display_path
+                 FROM backup_sets ORDER BY id DESC LIMIT 1",
+                [],
+                |row| {
+                    let folder: Option<String> = row.get(2)?;
+                    let display_path: Option<String> = row.get(3)?;
+                    Ok(BackupSet {
+                        id: row.get(0)?,
+                        local_root: PathBuf::from(row.get::<_, String>(1)?),
+                        destination: folder
+                            .zip(display_path)
+                            .map(|(folder, display_path)| Destination { folder: DriveId::new(folder), display_path }),
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Starts a new backup set. An earlier set's rows stay (its Drive backup is untouched).
+    pub fn create_backup_set(&mut self, local_root: &Path) -> Result<BackupSet, StoreError> {
+        let root = local_root.to_str().ok_or(StoreError::NonUnicodePath)?;
+        self.conn.execute("INSERT INTO backup_sets (local_root) VALUES (?1)", params![root])?;
+        Ok(BackupSet { id: self.conn.last_insert_rowid(), local_root: local_root.to_owned(), destination: None })
+    }
+
+    pub fn set_destination(&mut self, set_id: i64, destination: &Destination) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE backup_sets SET drive_folder_id = ?1, drive_display_path = ?2 WHERE id = ?3",
+            params![destination.folder.as_str(), destination.display_path, set_id],
+        )?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_database_has_no_backup_set() {
+        assert_eq!(Store::open_in_memory().unwrap().backup_set().unwrap(), None);
+    }
+
+    #[test]
+    fn remembers_the_folder_and_destination_across_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("backpack.sqlite");
+        let destination = Destination { folder: DriveId::new("f1"), display_path: "Backpack › Documents".into() };
+        {
+            let mut store = Store::open(&path).unwrap();
+            let set = store.create_backup_set(Path::new(r"D:\Documents")).unwrap();
+            store.set_destination(set.id, &destination).unwrap();
+        }
+        let set = Store::open(&path).unwrap().backup_set().unwrap().unwrap();
+        assert_eq!(set.local_root, PathBuf::from(r"D:\Documents"));
+        assert_eq!(set.destination, Some(destination));
+    }
+
+    #[test]
+    fn the_newest_set_is_current_and_old_ones_are_kept() {
+        let mut store = Store::open_in_memory().unwrap();
+        store.create_backup_set(Path::new(r"D:\Old")).unwrap();
+        store.create_backup_set(Path::new(r"D:\New")).unwrap();
+        assert_eq!(store.backup_set().unwrap().unwrap().local_root, PathBuf::from(r"D:\New"));
+        let count: i64 = store.conn.query_row("SELECT count(*) FROM backup_sets", [], |r| r.get(0)).unwrap();
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn migrating_twice_is_harmless() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("backpack.sqlite");
+        Store::open(&path).unwrap();
+        Store::open(&path).unwrap();
+    }
+}

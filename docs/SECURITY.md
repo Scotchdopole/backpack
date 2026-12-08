@@ -3,23 +3,29 @@
 Security is a design constraint in every phase, not a final step.
 
 ## Secrets
-- The OAuth client ID and secret live only in a local file excluded from Git (format and
-  location defined in Phase 3 with `docs/GOOGLE_SETUP.md`). Google documents that a
-  desktop client's secret is not confidential; security rests on PKCE + state, not on it.
-- The refresh token is stored only in **Windows Credential Manager** (`keyring` crate).
+- The OAuth client ID and secret live only in `%APPDATA%\Backpack\google-client.json`,
+  outside the repository (`docs/GOOGLE_SETUP.md`). Its `Debug` output redacts the secret.
+  Google documents that a desktop client's secret is not confidential; security rests on
+  PKCE + state, not on it.
+- The refresh token is stored only in **Windows Credential Manager** (`keyring-core` + Windows store).
   Access tokens live in memory only. No token ever reaches the interface, a log, a config
   file or the database.
 - `.gitignore` excludes `.env*`, `client_secret*.json`, `/secrets/`, databases and logs.
 
 ## OAuth
 - Authorization code flow with PKCE (S256) and a random `state`, via the system browser
-  and a loopback redirect on `127.0.0.1` with a random port. No embedded browser.
+  and a loopback redirect on `127.0.0.1` (never all interfaces) with a random port. Only
+  a redirect carrying the expected `state` is accepted; requests are capped at 8 KB.
+  The sign-in gives up after 10 minutes. No embedded browser.
+- If the user unticks the Drive permission on Google's consent screen, nothing is stored.
 - Scope: `drive.file` only (least privilege, `DECISIONS.md` D3).
 - Refresh failures with `invalid_grant` move to "Sign in to Google again"; the token is
   deleted, never retried in a loop.
 
 ## Network
-- HTTPS only (`reqwest` + `rustls`, no OpenSSL). Only Google endpoints are contacted.
+- HTTPS only (`reqwest` + `rustls`, certificates checked against the Windows trust store,
+  no OpenSSL); the client refuses plain HTTP. Only Google endpoints are contacted.
+- Drive IDs are percent-encoded into request paths; names are escaped in search queries.
 
 ## Filesystem
 - All paths are resolved relative to the chosen root; anything that would resolve outside

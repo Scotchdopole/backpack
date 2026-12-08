@@ -64,4 +64,4 @@ lives in `ui/src/lib/copy.ts`.
 `npm run dev`, then open `http://localhost:1420/?state=<name>` at 420×560. Names:
 `chooseFolder connectDrive startAtLogin connecting confirmDestination initialBackup
 backingUp upToDate paused waitingForConnection waitingForUnmetered folderNotFound
-signInAgain driveFull destinationTrashed unreadableFiles`; add `&view=details` for Settings.
+signInAgain driveFull destinationTrashed destinationMissing unreadableFiles`; add `&view=details` for Settings.

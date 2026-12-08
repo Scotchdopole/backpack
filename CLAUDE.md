@@ -22,7 +22,8 @@ folder in Google Drive. Build less, polish more, protect the user's data.
 
 ## Stack
 Tauri 2 · Rust (edition 2024, stable) · Svelte 5 (runes) + TypeScript 6 · Vite 8 · SQLite
-(rusqlite, planned) · `drive.file` scope · Windows Credential Manager (keyring, planned).
+(rusqlite) · reqwest + rustls · `drive.file` scope · Windows Credential Manager (keyring-core).
+Google setup for development: `docs/GOOGLE_SETUP.md`.
 
 ## Layout
 - `crates/core` — `backpack-core`: all logic, no Tauri dependency. Unit-test here.
@@ -39,6 +40,7 @@ npm run tauri dev               # the real app (stop any other server on port 14
 npm run tauri build -- --no-bundle
 cargo test --workspace
 cargo clippy --workspace --all-targets
+cargo run -p backpack-core --example connect_google   # real Google account check
 ```
 Rust lives in `%USERPROFILE%\.cargo\bin`; MSVC Build Tools 2022 are required.
 

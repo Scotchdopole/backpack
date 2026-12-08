@@ -7,6 +7,7 @@ export type Attention =
   | { kind: "signInAgain" }
   | { kind: "driveFull" }
   | { kind: "destinationTrashed" }
+  | { kind: "destinationMissing" }
   | { kind: "unreadableFiles"; count: number };
 
 export type BackupState =

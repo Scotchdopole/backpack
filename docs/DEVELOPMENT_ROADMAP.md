@@ -5,18 +5,21 @@ Each phase ends with a review and the user's explicit approval before the next s
 ## Phase 1 — Discovery and planning ✅
 Requirements interview, stack, architecture, design direction, roadmap.
 
-## Phase 2 — Foundation ✅ (awaiting review)
+## Phase 2 — Foundation ✅
 - Git repository, `.gitignore`.
 - Cargo workspace: `backpack-core` (status contract + tests) and the Tauri shell.
 - Svelte UI with the design system and every state screen against preview data.
 - Custom title bar, fixed 420×560 dark window, strict CSP, minimal capabilities.
 - Documentation and `CLAUDE.md`.
 
-## Phase 3 — Google Drive integration
+## Phase 3 — Google Drive integration ✅ (awaiting review)
+Delivered as tested library code plus a developer example (`connect_google`); the app's
+buttons are wired to it in Phase 5.
 - `docs/GOOGLE_SETUP.md`: Cloud project, OAuth desktop client, publish to Production.
 - OAuth loopback + PKCE; Credential Manager storage; refresh.
 - `DriveApi` trait + `HttpDrive` (no destructive methods); fake Drive for tests.
-- Destination creation (`Backpack / <folder>`), adoption prompt, trashed-folder detection.
+- Destination creation (`Backpack / <folder>`), adoption prompt, trashed/missing detection.
+- SQLite store started with the backup set.
 
 ## Phase 4 — Backup engine
 - SQLite store and migrations; scanner; watcher; planner; upload workers.
