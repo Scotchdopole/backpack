@@ -1,0 +1,422 @@
+/*
+ * The Backpack download site, in the app's design system (docs/DESIGN.md):
+ * warm near-black, ink, sage only for focus, hairlines instead of cards,
+ * one family, one primary action.
+ */
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("fonts/geist.woff2") format("woff2-variations");
+}
+
+:root {
+  color-scheme: dark;
+  --ground: #141413;
+  --ink: #edebe6;
+  --ink-step: #d6d3cc;
+  --muted: #9a978f;
+  --line: rgb(237 235 230 / 0.12);
+  --line-strong: rgb(237 235 230 / 0.24);
+  --hover-fill: rgb(237 235 230 / 0.06);
+  --accent: #9dbf9e;
+  --font: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --wrap: 1040px;
+  --gutter: 24px;
+  --radius: 8px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-in: 0ms;
+    --m-out: 0ms;
+    --m-press: 0ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--ground);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--ink);
+  background: var(--ground);
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: -100px;
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: var(--radius);
+  z-index: 10;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(36px, 5vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: clamp(24px, 3vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* ---- Header -------------------------------------------------------------- */
+
+.top {
+  border-bottom: 1px solid var(--line);
+}
+
+.top .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  margin-right: -10px;
+}
+
+/* ---- Buttons and links ------------------------------------------------------ */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--m-out) var(--ease),
+    border-color var(--m-out) var(--ease),
+    transform var(--m-press) var(--ease);
+}
+
+.button:hover {
+  transition-duration: var(--m-in);
+}
+
+.button:active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--m-press);
+}
+
+.button.primary {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.button.primary:hover {
+  background: var(--ink-step);
+}
+
+.button.secondary {
+  border: 1px solid var(--line-strong);
+}
+
+.button.secondary:hover {
+  background: var(--hover-fill);
+  border-color: rgb(237 235 230 / 0.36);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color var(--m-out) var(--ease);
+}
+
+.link:hover {
+  color: var(--ink);
+  transition-duration: var(--m-in);
+}
+
+.inline {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--m-out) var(--ease);
+}
+
+.inline:hover {
+  text-decoration-color: var(--ink);
+  transition-duration: var(--m-in);
+}
+
+.meta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+/* ---- Download (first screen) ---------------------------------------------- */
+
+.download {
+  padding: 88px 0 104px;
+}
+
+.download .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  align-items: center;
+  gap: 72px;
+}
+
+.pitch {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+}
+
+.lead {
+  max-width: 32em;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--muted);
+}
+
+.pitch .actions {
+  margin-top: 8px;
+}
+
+.shot {
+  width: 420px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* ---- Sections -------------------------------------------------------------- */
+
+section {
+  border-top: 1px solid var(--line);
+  padding: 88px 0;
+}
+
+section h2 {
+  margin-bottom: 40px;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 32px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.rows strong {
+  font-weight: 500;
+}
+
+.rows p {
+  max-width: 36em;
+  color: var(--muted);
+}
+
+.again .wrap {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+}
+
+/* ---- Footer ------------------------------------------------------------------ */
+
+footer {
+  border-top: 1px solid var(--line);
+  padding: 24px 0 40px;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.fine {
+  width: 100%;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+/* ---- Privacy policy -------------------------------------------------------- */
+
+.doc {
+  padding: 72px 0 96px;
+}
+
+.doc .wrap > * {
+  max-width: 40em;
+}
+
+.doc h1 {
+  font-size: clamp(32px, 4vw, 40px);
+  margin-bottom: 12px;
+}
+
+.doc h2 {
+  font-size: 20px;
+  line-height: 28px;
+  margin: 44px 0 10px;
+}
+
+.doc p,
+.doc li {
+  color: var(--muted);
+}
+
+.doc p + p,
+.doc ul {
+  margin-top: 12px;
+}
+
+.doc ul {
+  padding-left: 20px;
+}
+
+.doc strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ---- Small screens ----------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .download {
+    padding: 56px 0 72px;
+  }
+
+  .download .wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+
+  .rows li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  section {
+    padding: 64px 0;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --gutter: 20px;
+  }
+
+  .shot {
+    width: 100%;
+  }
+
+  .actions,
+  .actions .button {
+    width: 100%;
+  }
+
+  footer .nav {
+    margin: 0 0 0 -10px;
+  }
+}

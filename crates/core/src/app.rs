@@ -78,13 +78,19 @@ pub type OpenBrowser = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 /// in Credential Manager, sign-in in the default browser.
 pub struct GoogleAccount {
     pub http: reqwest::Client,
+    /// A client file here takes precedence (development, or your own client)…
     pub client_file: PathBuf,
+    /// …over the client built into release builds (`BACKPACK_GOOGLE_CLIENT`).
+    pub built_in: Option<&'static str>,
     pub open_browser: OpenBrowser,
 }
 
 impl GoogleAccount {
     fn session(&self) -> Result<GoogleSession<CredentialManager>, AuthError> {
-        let client = OAuthClient::load(&self.client_file)?;
+        let client = match self.built_in {
+            Some(json) if !self.client_file.exists() => OAuthClient::from_google_json(json)?,
+            _ => OAuthClient::load(&self.client_file)?,
+        };
         Ok(GoogleSession::new(self.http.clone(), client, AuthEndpoints::default(), CredentialManager::open()?))
     }
 }

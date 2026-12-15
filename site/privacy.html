@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy · Backpack</title>
+    <meta name="description" content="How Backpack, a one-way Google Drive backup app for Windows, handles your data." />
+    <meta name="theme-color" content="#141413" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Backpack home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6.5V5a3 3 0 0 1 6 0v1.5" />
+            <rect x="4.75" y="6.5" width="14.5" height="14.75" rx="4" />
+            <path d="M8.5 21.25V16a1.75 1.75 0 0 1 1.75-1.75h3.5A1.75 1.75 0 0 1 15.5 16v5.25" />
+          </svg>
+          Backpack
+        </a>
+        <nav class="nav" aria-label="Site">
+          <a class="link" href="./">Download</a>
+          <a class="link" href="https://github.com/GITHUB_OWNER/backpack">Source code</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="doc">
+      <div class="wrap">
+        <h1>Privacy policy</h1>
+        <p>Effective 15 December 2026.</p>
+
+        <p>
+          Backpack is a free, open-source Windows app that backs up one folder from your computer to your own Google
+          Drive. It runs entirely on your computer. There is no Backpack server: nothing about you or your files is
+          sent to the people who make Backpack.
+        </p>
+
+        <h2>Google data Backpack uses</h2>
+        <p>When you connect Google Drive, Backpack asks for one permission, <strong>drive.file</strong>. With it, Backpack can:</p>
+        <ul>
+          <li>create the Backpack folder in your My Drive and upload your files into it;</li>
+          <li>see and update only the files and folders it created there. The rest of your Drive is not visible to it;</li>
+          <li>read your Google account's email address, shown in Backpack's settings so you know which account is in use.</li>
+        </ul>
+        <p>Backpack never deletes, trashes or downloads anything in your Drive.</p>
+
+        <h2>How it is used and shared</h2>
+        <p>
+          This data is used only to back up your folder and to show you the state of that backup. It is not shared,
+          sold or transferred to anyone, not used for advertising, and not used to train AI or machine learning models.
+          There is no analytics or tracking of any kind.
+        </p>
+        <p>
+          Backpack's use of information received from Google APIs adheres to the
+          <a class="inline" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+          including the Limited Use requirements.
+        </p>
+
+        <h2>What is stored on your computer</h2>
+        <ul>
+          <li>Your Google sign-in token, in Windows Credential Manager.</li>
+          <li>A list of the files it has backed up and their Drive IDs, in a database in %APPDATA%\Backpack.</li>
+          <li>Logs of what it did, in %APPDATA%\Backpack\logs. They contain file names and paths, never tokens.</li>
+        </ul>
+
+        <h2>Removing your data</h2>
+        <ul>
+          <li>Choose Disconnect in Backpack's settings to delete the sign-in token.</li>
+          <li>Remove Backpack's access at <a class="inline" href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+          <li>Uninstall Backpack and delete the %APPDATA%\Backpack folder.</li>
+          <li>The backup itself is ordinary files in your Drive; delete them there whenever you like.</li>
+        </ul>
+
+        <h2>Changes and contact</h2>
+        <p>
+          Changes to this policy are published on this page and in the project's history on GitHub. Questions:
+          <a class="inline" href="https://github.com/GITHUB_OWNER/backpack/issues">open an issue on GitHub</a>.
+        </p>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./">Backpack</a>
+        <nav class="nav" aria-label="Footer">
+          <a class="link" href="./">Download</a>
+          <a class="link" href="https://github.com/GITHUB_OWNER/backpack">Source code</a>
+        </nav>
+        <p class="fine">MIT licence. Not affiliated with Google. Google Drive is a trademark of Google LLC.</p>
+      </div>
+    </footer>
+  </body>
+</html>

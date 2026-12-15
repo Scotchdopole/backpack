@@ -43,4 +43,5 @@ starts the engine in Phase 5.
 - Security review: request URLs kept out of logs; Backpack's data folder never backed up.
 
 ## Phase 7 — Packaging and release
-Final app icon, NSIS installer, release notes.
+Per-user NSIS installer (`scripts/release.ps1`, Google client built in), README, MIT licence,
+website with privacy policy (`site/`, GitHub Pages), GitHub release.

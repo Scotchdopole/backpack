@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backpack: one-way backup of a folder to Google Drive</title>
+    <meta
+      name="description"
+      content="Free Windows app that backs up one folder to Google Drive and keeps the copy current. It never deletes, overwrites or downloads anything in your Drive."
+    />
+    <meta name="theme-color" content="#141413" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Backpack: one-way backup of a folder to Google Drive" />
+    <meta property="og:description" content="Backs up one folder to Google Drive. Never deletes, overwrites or downloads anything there." />
+    <meta property="og:image" content="share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Backpack home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6.5V5a3 3 0 0 1 6 0v1.5" />
+            <rect x="4.75" y="6.5" width="14.5" height="14.75" rx="4" />
+            <path d="M8.5 21.25V16a1.75 1.75 0 0 1 1.75-1.75h3.5A1.75 1.75 0 0 1 15.5 16v5.25" />
+          </svg>
+          Backpack
+        </a>
+        <nav class="nav" aria-label="Site">
+          <a class="link" href="privacy.html">Privacy</a>
+          <a class="link" href="https://github.com/GITHUB_OWNER/backpack">Source code</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="download">
+        <div class="wrap">
+          <div class="pitch">
+            <h1>A one-way backup of your folder to Google Drive</h1>
+            <p class="lead">
+              Backpack copies one folder from your Windows PC to Google Drive and keeps the copy current. It never
+              deletes, overwrites or downloads anything in your Drive.
+            </p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/GITHUB_OWNER/backpack/releases/latest/download/Backpack-Setup.exe">Download for Windows</a>
+            </div>
+            <p class="meta">Free and open source · Windows 11, 64-bit · Version 0.1.0</p>
+          </div>
+          <img
+            class="shot"
+            src="app.png"
+            width="420"
+            height="560"
+            alt="The Backpack window: up to date, backing up D:\Documents to Backpack › Documents in Google Drive."
+          />
+        </div>
+      </div>
+
+      <section aria-labelledby="never">
+        <div class="wrap">
+          <h2 id="never">What Backpack never does in your Drive</h2>
+          <ul class="rows">
+            <li>
+              <strong>Delete</strong>
+              <p>Delete a file or folder on your PC and its Drive copy stays where it is.</p>
+            </li>
+            <li>
+              <strong>Overwrite without history</strong>
+              <p>
+                A changed file becomes a new version of the same Drive file. If someone edited the Drive copy, that
+                version is kept forever before yours replaces it.
+              </p>
+            </li>
+            <li>
+              <strong>Download</strong>
+              <p>Nothing comes back from Drive. Changes made there never reach your PC.</p>
+            </li>
+            <li>
+              <strong>Look at the rest of your Drive</strong>
+              <p>Google lets Backpack see only the files it created. Everything else in your Drive is out of its reach.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="how">
+        <div class="wrap">
+          <h2 id="how">How the backup runs</h2>
+          <ul class="rows">
+            <li>
+              <strong>Choose a folder, connect Drive</strong>
+              <p>The copy goes to Backpack › your folder's name in My Drive. Sign-in happens in your own browser.</p>
+            </li>
+            <li>
+              <strong>Close the window</strong>
+              <p>
+                Backpack keeps working from the notification area. It uploads a file once it stops changing and checks
+                every upload against Drive's checksum.
+              </p>
+            </li>
+            <li>
+              <strong>Pause, metered networks, restarts</strong>
+              <p>
+                Pause whenever you like. On a metered connection it waits. Large uploads resume where they stopped,
+                even after a restart.
+              </p>
+            </li>
+            <li>
+              <strong>Your sign-in stays on your PC</strong>
+              <p>
+                It is kept in Windows Credential Manager. There is no Backpack server, account or tracking.
+                <a class="inline" href="privacy.html">Read the privacy policy</a>
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="again" aria-labelledby="get">
+        <div class="wrap">
+          <h2 id="get">Get Backpack for Windows</h2>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/GITHUB_OWNER/backpack/releases/latest/download/Backpack-Setup.exe">Download for Windows</a>
+            <a class="button secondary" href="https://github.com/GITHUB_OWNER/backpack/releases">See all releases</a>
+          </div>
+          <p class="meta">
+            Installs for your user account, no administrator rights needed. Windows may warn that the publisher is
+            unknown: choose More info, then Run anyway.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./">Backpack</a>
+        <nav class="nav" aria-label="Footer">
+          <a class="link" href="privacy.html">Privacy</a>
+          <a class="link" href="https://github.com/GITHUB_OWNER/backpack">Source code</a>
+          <a class="link" href="https://github.com/GITHUB_OWNER/backpack/issues">Report a problem</a>
+        </nav>
+        <p class="fine">MIT licence. Not affiliated with Google. Google Drive is a trademark of Google LLC.</p>
+      </div>
+    </footer>
+  </body>
+</html>

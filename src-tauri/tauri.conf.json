@@ -42,6 +42,19 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Backpack",
+    "copyright": "MIT License",
+    "category": "Utility",
+    "shortDescription": "One-way backup of a folder to Google Drive",
+    "longDescription": "Backpack keeps a one-way backup of one folder in your Google Drive. It never deletes or changes anything in Drive and never downloads.",
+    "homepage": "https://github.com/OWNER/backpack",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   }
 }

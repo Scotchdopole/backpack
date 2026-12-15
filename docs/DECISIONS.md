@@ -143,3 +143,21 @@ a rescan of an unchanged 10,000-file folder takes ~0.15 s. `synchronous=FULL` is
 `crates/core/src/one_way_tests.rs` holds the brief's twelve tests, numbered as there, each
 running the whole engine against the fake Drive with a database file. They also assert
 that only additive Drive operations happen and that no earlier item or version is lost.
+
+## D28 — The project's Google client is built into release builds (Phase 7, user-approved)
+So that anyone can sign in without creating a Google Cloud client. `scripts/release.ps1`
+passes the client JSON to the compiler (`BACKPACK_GOOGLE_CLIENT`); it is never in Git. A
+`google-client.json` in `%APPDATA%\Backpack` still takes precedence (development, or a user's
+own client). Google documents that a desktop client's secret is not confidential; security
+rests on PKCE + state. The Google app must be "In production" for others to sign in.
+
+## D29 — Installer and distribution (Phase 7)
+Tauri's NSIS installer, per-user (no administrator rights), uninstall also removes the
+start-at-sign-in entry. Not code-signed yet (SmartScreen warns). Released on GitHub under the
+MIT licence; the stable asset name `Backpack-Setup.exe` lets the website link to the latest.
+
+## D30 — Website (Phase 7)
+A static download page and privacy policy in `site/`, published by GitHub Pages. It uses the
+app's design system (tokens, Geist, hairlines, one primary action) and the design skill's
+system rules and copy check, not its marketing-page machinery (photographs, effects,
+gate), as in D9. It shows a real screenshot of the app.

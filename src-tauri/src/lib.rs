@@ -81,6 +81,8 @@ fn setup(app: &AppHandle, data_dir: PathBuf, hidden: bool) -> Result<(), Box<dyn
     let google = GoogleAccount {
         http: backpack_core::http_client()?,
         client_file: data_dir.join("google-client.json"),
+        // Set only by the release script (scripts/release.ps1), never stored in Git.
+        built_in: option_env!("BACKPACK_GOOGLE_CLIENT"),
         open_browser: Arc::new(move |url| opener.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())),
     };
     let store = Arc::new(SharedStore::new(store));
