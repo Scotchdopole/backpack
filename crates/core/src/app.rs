@@ -151,6 +151,8 @@ pub struct Controller<G: Google, N: Network + Clone> {
     network: N,
     timing: Timing,
     store: Arc<SharedStore>,
+    /// Backpack's data folder, never backed up even if inside the chosen folder.
+    own_data: PathBuf,
     status: Arc<watch::Sender<StatusSnapshot>>,
     /// Serialises the flow; holds the running engine, if any.
     flow: tokio::sync::Mutex<Option<Running>>,
@@ -160,13 +162,14 @@ pub struct Controller<G: Google, N: Network + Clone> {
 }
 
 impl<G: Google, N: Network + Clone> Controller<G, N> {
-    pub fn new(google: G, network: N, timing: Timing, store: Arc<SharedStore>) -> Self {
+    pub fn new(google: G, network: N, timing: Timing, store: Arc<SharedStore>, own_data: PathBuf) -> Self {
         let (status, _) = watch::channel(snapshot(BackupState::Setup { step: SetupStep::ChooseFolder }, None, None));
         Self {
             google,
             network,
             timing,
             store,
+            own_data,
             status: Arc::new(status),
             flow: tokio::sync::Mutex::new(None),
             pending: Mutex::new(None),
@@ -366,7 +369,12 @@ impl<G: Google, N: Network + Clone> Controller<G, N> {
         let engine = engine::start(
             self.google.drive()?,
             self.store.clone(),
-            Backup { set: set.id, root: set.local_root.clone(), destination },
+            Backup {
+                set: set.id,
+                skip: crate::scan::own_data_inside(&set.local_root, &self.own_data),
+                root: set.local_root.clone(),
+                destination,
+            },
             self.network.clone(),
             self.timing,
             paused,
@@ -560,7 +568,7 @@ mod tests {
 
         fn controller(dir: &tempfile::TempDir, google: &Arc<FakeGoogle>) -> Arc<Controller<Arc<FakeGoogle>, Online>> {
             let store = Arc::new(SharedStore::new(Store::open(&dir.path().join("backpack.sqlite")).unwrap()));
-            Arc::new(Controller::new(google.clone(), Online, timing(), store))
+            Arc::new(Controller::new(google.clone(), Online, timing(), store, dir.path().join("Documents").join("Backpack data")))
         }
 
         /// Quit and start again on the same database.
@@ -623,6 +631,32 @@ mod tests {
         let details = fx.app.details(false).unwrap();
         assert_eq!(details.recent[0].name, "a.txt");
         assert!(details.account.is_some(), "account shown in Settings");
+        fx.app.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn backpacks_own_data_folder_is_never_backed_up() {
+        let fx = Fixture::new();
+        // The user backs up a folder that holds Backpack's own data (e.g. their whole profile).
+        let data = fx.folder().join("Backpack data");
+        std::fs::create_dir_all(data.join("logs")).unwrap();
+        std::fs::write(data.join("logs").join("backpack.log"), b"started").unwrap();
+        std::fs::write(fx.folder().join("a.txt"), b"alpha").unwrap();
+        fx.google.signed_in.store(true, Ordering::SeqCst);
+        fx.app.choose_folder(&fx.folder()).await.unwrap();
+        fx.app.start_at_login_answered().await.unwrap();
+        fx.wait_for(BackupState::UpToDate).await;
+
+        // It keeps changing, as the log does with every upload.
+        for n in 0..5 {
+            std::fs::write(data.join("logs").join("backpack.log"), format!("line {n}")).unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        fx.wait_for(BackupState::UpToDate).await;
+        let documents = fx.google.drive.child(&fx.backpack_folder(), "Documents");
+        let names: Vec<String> = fx.google.drive.children_of(&documents.id).into_iter().map(|i| i.name).collect();
+        assert_eq!(names, ["a.txt"]);
         fx.app.shutdown().await;
     }
 

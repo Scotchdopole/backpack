@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -87,6 +87,8 @@ pub struct Backup {
     pub set: i64,
     pub root: PathBuf,
     pub destination: Destination,
+    /// Backpack's own data folder, when it lies inside the backed-up folder.
+    pub skip: Option<RelPath>,
 }
 
 pub struct EngineHandle {
@@ -369,8 +371,8 @@ impl<D: DriveApi + 'static, N: Network> Engine<D, N> {
     async fn scan(&mut self, scope: Option<RelPath>) {
         let shared = self.shared.clone();
         let result = tokio::task::spawn_blocking(move || {
-            let Backup { set, root, .. } = &shared.backup;
-            let walk = scan::walk(root, scope.as_ref())?;
+            let Backup { set, root, skip, .. } = &shared.backup;
+            let walk = scan::walk(root, scope.as_ref(), skip.as_ref())?;
             with_store(&shared.store, |s| scan::apply(s, *set, root, scope.as_ref(), walk, now_ms()))
         })
         .await;
@@ -417,8 +419,9 @@ impl<D: DriveApi + 'static, N: Network> Engine<D, N> {
             return;
         }
         for path in &event.paths {
-            match relative(&self.shared.backup.root, path) {
+            match RelPath::of(&self.shared.backup.root, path) {
                 Some(rel) if rel.as_str().split('/').any(is_excluded) => {}
+                Some(rel) if self.shared.backup.skip.as_ref().is_some_and(|skip| rel.is_within(skip)) => {}
                 Some(rel) => {
                     self.hints.insert(rel);
                 }
@@ -582,23 +585,10 @@ async fn poll_pass(pass: &mut Option<PassFuture>) -> PassReport {
     }
 }
 
-/// The path relative to `root`, if it is inside it (and not `root` itself).
-fn relative(root: &Path, path: &Path) -> Option<RelPath> {
-    let rest = path.strip_prefix(root).ok()?;
-    let mut names = Vec::new();
-    for component in rest.components() {
-        match component {
-            Component::Normal(name) => names.push(name.to_str()?),
-            _ => return None,
-        }
-    }
-    RelPath::parse(&names.join("/"))
-}
-
 /// Everything that talks to Drive, in one cancellable future.
 async fn run_pass<D: DriveApi>(shared: Arc<Shared<D>>, checks: Checks) -> PassReport {
     let mut report = PassReport::default();
-    let Backup { set, root, destination } = &shared.backup;
+    let Backup { set, root, destination, .. } = &shared.backup;
     let Ok(canonical_root) = std::fs::canonicalize(root) else {
         report.stop = Some(Stop::FolderMissing);
         return report;
@@ -760,171 +750,7 @@ fn failure_text(error: &UploadError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::drive::fake::FakeDrive;
-    use crate::drive::{DriveId, FOLDER_MIME_TYPE};
-    use crate::store::Store;
-
-    #[derive(Clone)]
-    struct FakeNetwork(Arc<Mutex<Connection>>);
-
-    impl Network for FakeNetwork {
-        fn current(&self) -> Connection {
-            *self.0.lock().unwrap()
-        }
-    }
-
-    struct Running {
-        _dir: tempfile::TempDir,
-        root: PathBuf,
-        drive: Arc<FakeDrive>,
-        store: Arc<SharedStore>,
-        backup: Backup,
-        destination: DriveId,
-        network: FakeNetwork,
-        handle: EngineHandle,
-    }
-
-    fn timing() -> Timing {
-        Timing {
-            stable: Duration::from_millis(150),
-            debounce: Duration::from_millis(100),
-            rescan: Duration::from_secs(3600),
-            retry_failed: Duration::from_millis(300),
-            poll: Duration::from_millis(150),
-            stuck_after: Duration::from_secs(3600),
-            max_backoff: Duration::from_millis(500),
-            retry: RetryPolicy::immediate(2),
-        }
-    }
-
-    fn start_with(files: &[(&str, &[u8])]) -> Running {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("Docs");
-        for (rel, content) in files {
-            let path = root.join(rel);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, content).unwrap();
-        }
-        std::fs::create_dir_all(&root).unwrap();
-        let store = Store::open(&dir.path().join("backpack.sqlite")).unwrap();
-        let set = store.create_backup_set(&root).unwrap().id;
-        let store = Arc::new(SharedStore::new(store));
-        let drive = Arc::new(FakeDrive::default());
-        let backpack = drive.insert(&DriveId::my_drive(), "Backpack", FOLDER_MIME_TYPE);
-        let destination = drive.insert(&backpack, "Docs", FOLDER_MIME_TYPE);
-        let network = FakeNetwork(Arc::new(Mutex::new(Connection::Unmetered)));
-        let backup = Backup {
-            set,
-            root: root.clone(),
-            destination: Destination { folder: destination.clone(), display_path: "Backpack › Docs".into() },
-        };
-        let handle = start(drive.clone(), store.clone(), backup.clone(), network.clone(), timing(), false);
-        Running { _dir: dir, root, drive, store, backup, destination, network, handle }
-    }
-
-    impl Running {
-        async fn wait_for(&self, what: &str, done: impl Fn(&StatusSnapshot, &FakeDrive) -> bool) -> StatusSnapshot {
-            let mut status = self.handle.status();
-            let deadline = Instant::now() + Duration::from_secs(10);
-            loop {
-                let snapshot = status.borrow_and_update().clone();
-                if done(&snapshot, &self.drive) {
-                    return snapshot;
-                }
-                let _ = tokio::time::timeout(Duration::from_millis(50), status.changed()).await;
-                assert!(Instant::now() < deadline, "timed out waiting for {what}; last status {:?}", snapshot.state);
-            }
-        }
-
-        async fn up_to_date(&self) -> StatusSnapshot {
-            self.wait_for("up to date", |s, _| s.state == BackupState::UpToDate).await
-        }
-
-        fn names(&self) -> Vec<String> {
-            let mut names: Vec<String> = self.drive.children_of(&self.destination).into_iter().map(|i| i.name).collect();
-            names.sort();
-            names
-        }
-
-        fn write(&self, rel: &str, content: &[u8]) {
-            std::fs::write(self.root.join(rel), content).unwrap();
-        }
-
-        /// Quits the app and starts it again on the same database file.
-        async fn restart(mut self) -> Self {
-            self.handle.shutdown().await;
-            drop(self.store);
-            let store = Arc::new(SharedStore::new(Store::open(&self._dir.path().join("backpack.sqlite")).unwrap()));
-            self.handle = start(self.drive.clone(), store.clone(), self.backup.clone(), self.network.clone(), timing(), false);
-            self.store = store;
-            self
-        }
-
-        fn uploads(&self) -> usize {
-            self.drive.log().iter().filter(|op| op.starts_with("create") || op.starts_with("update")).count()
-        }
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_restart_picks_up_pending_uploads() {
-        let app = start_with(&[("a.txt", b"alpha"), ("Sub/b.txt", b"beta")]);
-        *app.network.0.lock().unwrap() = Connection::Metered;
-        app.wait_for("waiting", |s, _| s.state == BackupState::WaitingForUnmetered).await;
-        let app = app.restart().await;
-        *app.network.0.lock().unwrap() = Connection::Unmetered;
-        app.up_to_date().await;
-        assert_eq!(app.names(), ["Sub", "a.txt"]);
-        app.handle.shutdown().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn network_interruptions_are_retried_without_loss() {
-        let app = start_with(&[]);
-        app.up_to_date().await;
-        app.drive.fail_next_uploads(4);
-        app.write("a.txt", b"alpha");
-        app.write("b.txt", b"beta");
-        app.wait_for("both uploaded", |s, d| s.state == BackupState::UpToDate && d.children_of(&app.destination).len() == 2).await;
-        for (name, content) in [("a.txt", b"alpha".as_slice()), ("b.txt", b"beta")] {
-            assert_eq!(app.drive.content(&app.drive.child(&app.destination, name).id), content);
-        }
-        app.handle.shutdown().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn repeated_events_without_new_content_upload_nothing() {
-        let app = start_with(&[("a.txt", b"alpha")]);
-        app.up_to_date().await;
-        let uploads = app.uploads();
-        for _ in 0..5 {
-            app.write("a.txt", b"alpha"); // same bytes, new modification time
-            tokio::time::sleep(Duration::from_millis(30)).await;
-        }
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        app.up_to_date().await;
-        assert_eq!(app.uploads(), uploads, "identical content is not sent again");
-        app.handle.shutdown().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_file_still_being_written_is_uploaded_once_it_settles() {
-        use std::io::Write;
-        let app = start_with(&[]);
-        app.up_to_date().await;
-        let mut file = std::fs::File::create(app.root.join("growing.log")).unwrap();
-        for n in 0..15 {
-            writeln!(file, "line {n}").unwrap();
-            file.flush().unwrap();
-            tokio::time::sleep(Duration::from_millis(60)).await;
-            assert_eq!(app.uploads(), 0, "uploaded while still being written");
-        }
-        drop(file);
-        app.wait_for("uploaded", |s, d| s.state == BackupState::UpToDate && d.children_of(&app.destination).len() == 1).await;
-        let uploaded = app.drive.child(&app.destination, "growing.log");
-        assert_eq!(app.drive.content(&uploaded.id), std::fs::read(app.root.join("growing.log")).unwrap());
-        assert_eq!(app.uploads(), 1);
-        app.handle.shutdown().await;
-    }
+    use crate::testing::start_with;
 
     #[tokio::test(flavor = "multi_thread")]
     async fn backs_up_then_follows_new_changes() {
@@ -961,15 +787,15 @@ mod tests {
     async fn waits_for_an_unmetered_connection() {
         let app = start_with(&[]);
         app.up_to_date().await;
-        *app.network.0.lock().unwrap() = Connection::Metered;
+        app.network.set(Connection::Metered);
         app.write("a.txt", b"alpha");
         app.wait_for("waiting for unmetered", |s, _| s.state == BackupState::WaitingForUnmetered).await;
         assert!(app.names().is_empty());
 
-        *app.network.0.lock().unwrap() = Connection::Offline;
+        app.network.set(Connection::Offline);
         app.wait_for("waiting for connection", |s, _| s.state == BackupState::WaitingForConnection).await;
 
-        *app.network.0.lock().unwrap() = Connection::Unmetered;
+        app.network.set(Connection::Unmetered);
         app.wait_for("uploaded", |s, d| s.state == BackupState::UpToDate && d.children_of(&app.destination).len() == 1).await;
         app.handle.shutdown().await;
     }
@@ -1017,26 +843,4 @@ mod tests {
         app.handle.shutdown().await;
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn local_deletes_never_reach_drive() {
-        let app = start_with(&[("a.txt", b"alpha"), ("Sub/b.txt", b"beta")]);
-        app.up_to_date().await;
-        let (items, operations) = (app.drive.len(), app.drive.log().len());
-        std::fs::remove_file(app.root.join("a.txt")).unwrap();
-        std::fs::remove_dir_all(app.root.join("Sub")).unwrap();
-        tokio::time::sleep(Duration::from_millis(600)).await;
-        app.handle.send(Command::Rescan);
-        app.up_to_date().await;
-        assert_eq!((app.drive.len(), app.drive.log().len()), (items, operations));
-        assert_eq!(app.names(), ["Sub", "a.txt"]);
-        app.handle.shutdown().await;
-    }
-
-    #[test]
-    fn event_paths_become_relative_paths() {
-        let root = Path::new(r"D:\Docs");
-        assert_eq!(relative(root, Path::new(r"D:\Docs\a\b.txt")), RelPath::parse("a/b.txt"));
-        assert_eq!(relative(root, root), None);
-        assert_eq!(relative(root, Path::new(r"D:\Other\x")), None);
-    }
 }

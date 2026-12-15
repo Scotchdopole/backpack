@@ -23,7 +23,7 @@ use crate::store::{Entry, Kind, SharedStore, Stamp, StoreError, with_store};
 /// Files up to this size go up in one request.
 const SMALL_FILE: i64 = 5 * 1024 * 1024;
 /// Resumable chunk size (Drive requires multiples of 256 KiB).
-const CHUNK: u64 = 8 * 1024 * 1024;
+pub(crate) const CHUNK: u64 = 8 * 1024 * 1024;
 /// Consecutive failed chunks before giving up on this attempt (the session
 /// is kept, so the next attempt continues where Drive stopped).
 const CHUNK_FAILURES: u32 = 5;
@@ -502,7 +502,7 @@ mod tests {
         }
 
         fn scan(&self) {
-            let walk = scan::walk(self.dir.path(), None).unwrap();
+            let walk = scan::walk(self.dir.path(), None, None).unwrap();
             with_store(&self.store, |s| {
                 scan::apply(s, self.set, self.dir.path(), None, walk, now_ms()).map_err(|e| match e {
                     scan::ScanError::Store(e) => e,

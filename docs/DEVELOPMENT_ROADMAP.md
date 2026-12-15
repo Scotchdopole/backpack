@@ -30,16 +30,17 @@ starts the engine in Phase 5.
 - Backoff, rate limits, offline and metered handling; periodic scans; `Rescan` for wake.
 - Continuing an existing destination (identical files linked, others uploaded beside).
 
-## Phase 5 — UI integration ✅ (awaiting review)
+## Phase 5 — UI integration ✅
 - Wire snapshots and actions through Tauri commands/events (`app` controller in the core).
 - Tray (glyph + badges, Open / Pause / Quit), hide-to-tray on close, single instance.
 - Start-at-login (`--hidden`), notifications for problems, Settings actions.
 - Rescan after wake from sleep; local rotated logs.
 - Visual refinement in the real window.
 
-## Phase 6 — Testing and hardening
-The 12 required one-way safety tests, restart/recovery, network failure, large trees,
-performance, security review.
+## Phase 6 — Testing and hardening ✅
+- The 12 required one-way safety tests (`one_way_tests.rs`), whole engine, fake Drive.
+- Large trees (`hardening_tests.rs`; timing run with 10,000 files), partial indexes.
+- Security review: request URLs kept out of logs; Backpack's data folder never backed up.
 
 ## Phase 7 — Packaging and release
 Final app icon, NSIS installer, release notes.

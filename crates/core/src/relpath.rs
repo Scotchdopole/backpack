@@ -4,7 +4,7 @@
 //! is built only from names returned by the directory listing, so it can
 //! never point outside the root (no `..`, no drive letters, no separators).
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RelPath(String);
@@ -46,6 +46,19 @@ impl RelPath {
         self.0.matches('/').count()
     }
 
+    /// `path` relative to `root`, if it is inside it (and not `root` itself).
+    pub fn of(root: &Path, path: &Path) -> Option<RelPath> {
+        let rest = path.strip_prefix(root).ok()?;
+        let mut names = Vec::new();
+        for component in rest.components() {
+            match component {
+                Component::Normal(name) => names.push(name.to_str()?),
+                _ => return None,
+            }
+        }
+        RelPath::parse(&names.join("/"))
+    }
+
     /// Whether `self` is `ancestor` or inside it.
     pub fn is_within(&self, ancestor: &RelPath) -> bool {
         let (key, prefix) = (self.key(), ancestor.key());
@@ -76,6 +89,14 @@ impl std::fmt::Display for RelPath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paths_inside_the_root_become_relative_paths() {
+        let root = Path::new(r"D:\Docs");
+        assert_eq!(RelPath::of(root, Path::new(r"D:\Docs\a\b.txt")), RelPath::parse("a/b.txt"));
+        assert_eq!(RelPath::of(root, root), None);
+        assert_eq!(RelPath::of(root, Path::new(r"D:\Other\x")), None);
+    }
 
     #[test]
     fn rejects_paths_that_could_escape_the_root() {

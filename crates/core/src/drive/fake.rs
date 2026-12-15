@@ -34,8 +34,12 @@ struct State {
     revisions: HashMap<DriveId, Vec<Revision>>,
     sessions: HashMap<String, Session>,
     next_id: u32,
-    /// Fail this many upload requests (content or chunk) with `Unavailable`.
+    /// Fail this many upload requests (content or chunk) with `Unavailable`…
     failing_uploads: u32,
+    /// …after letting this many through.
+    passing_uploads: u32,
+    /// Every chunk Drive accepted: session and offset.
+    chunks: Vec<(String, u64)>,
     /// Every operation, in order, for assertions ("create a.txt", "update id3"…).
     log: Vec<String>,
 }
@@ -90,6 +94,10 @@ impl State {
 
     fn take_failure(&mut self) -> Result<(), DriveError> {
         if self.failing_uploads > 0 {
+            if self.passing_uploads > 0 {
+                self.passing_uploads -= 1;
+                return Ok(());
+            }
             self.failing_uploads -= 1;
             return Err(DriveError::Unavailable);
         }
@@ -139,7 +147,24 @@ impl FakeDrive {
     }
 
     pub fn fail_next_uploads(&self, count: u32) {
-        self.state().failing_uploads = count;
+        self.fail_uploads_after(0, count);
+    }
+
+    /// Lets `passing` upload requests through, then fails `count`: an upload cut off midway.
+    pub fn fail_uploads_after(&self, passing: u32, count: u32) {
+        let mut state = self.state();
+        state.passing_uploads = passing;
+        state.failing_uploads = count;
+    }
+
+    pub fn chunks(&self) -> Vec<(String, u64)> {
+        self.state().chunks.clone()
+    }
+
+    /// Every item with its revisions, to compare before and after.
+    pub fn everything(&self) -> Vec<(RemoteItem, Vec<Revision>)> {
+        let state = self.state();
+        state.items.iter().map(|item| (item.clone(), state.revisions.get(&item.id).cloned().unwrap_or_default())).collect()
     }
 
     pub fn children_of(&self, parent: &DriveId) -> Vec<RemoteItem> {
@@ -229,8 +254,10 @@ impl DriveApi for FakeDrive {
         assert_eq!(open.total, total, "total changed within a session");
         assert_eq!(open.received.len() as u64, offset, "chunk does not continue where Drive stopped");
         open.received.extend_from_slice(&chunk);
-        if (open.received.len() as u64) < total {
-            return Ok(ChunkOutcome::Incomplete { committed: open.received.len() as u64 });
+        let committed = open.received.len() as u64;
+        state.chunks.push((session.to_owned(), offset));
+        if committed < total {
+            return Ok(ChunkOutcome::Incomplete { committed });
         }
         let Session { target, received, .. } = state.sessions.remove(session).expect("present");
         state.write(&target, &received).map(ChunkOutcome::Complete)

@@ -109,6 +109,13 @@ const MIGRATIONS: &[&str] = &[
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
     ) STRICT;",
+    // 5: status counts read only what still needs uploading or keeps failing,
+    // so they stay fast in large folders. The first condition must read
+    // exactly as `entries::NEEDS_UPLOAD`.
+    "CREATE INDEX entries_pending ON entries (set_id)
+     WHERE present = 1 AND (drive_id IS NULL OR synced_size IS NOT local_size OR synced_mtime IS NOT local_mtime);
+     CREATE INDEX entries_failing ON entries (set_id, failing_since)
+     WHERE present = 1 AND failing_since IS NOT NULL;",
 ];
 
 impl Store {

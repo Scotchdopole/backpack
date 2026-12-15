@@ -81,7 +81,7 @@ impl<T: AccessTokens> HttpDrive<T> {
         &self,
         build: impl Fn(&reqwest::Client) -> RequestBuilder,
     ) -> Result<R, DriveError> {
-        self.send_raw(Repeat::Safe, self.retry.max_attempts, build).await?.json().await.map_err(DriveError::Network)
+        self.send_raw(Repeat::Safe, self.retry.max_attempts, build).await?.json().await.map_err(DriveError::network)
     }
 
     /// Like [`send`](Self::send) for requests that create something.
@@ -93,7 +93,7 @@ impl<T: AccessTokens> HttpDrive<T> {
             .await?
             .json()
             .await
-            .map_err(DriveError::Network)
+            .map_err(DriveError::network)
     }
 
     /// The response of a successful request (308 counts: resumable uploads use it).
@@ -118,7 +118,7 @@ impl<T: AccessTokens> HttpDrive<T> {
                     tokio::time::sleep(self.retry.delay(attempt, None)).await;
                     continue;
                 }
-                Err(error) => return Err(DriveError::Network(error)),
+                Err(error) => return Err(DriveError::network(error)),
             };
 
             let status = response.status();
@@ -170,7 +170,7 @@ impl<T: AccessTokens> HttpDrive<T> {
     /// Reads a resumable-upload answer: done, or how many bytes Drive holds.
     async fn chunk_outcome(response: Response) -> Result<ChunkOutcome, DriveError> {
         if response.status() != StatusCode::PERMANENT_REDIRECT {
-            return Ok(ChunkOutcome::Complete(response.json().await.map_err(DriveError::Network)?));
+            return Ok(ChunkOutcome::Complete(response.json().await.map_err(DriveError::network)?));
         }
         // "Range: bytes=0-N" means N + 1 bytes are stored; no header means none.
         let committed = response
@@ -596,6 +596,17 @@ mod tests {
         let parent = DriveId::new("p");
         let result = drive.upload_small(UploadTarget::New { parent: &parent, name: "a" }, Bytes::from_static(b"x")).await;
         assert!(matches!(result, Err(DriveError::Network(_))));
+    }
+
+    #[tokio::test]
+    async fn network_errors_never_carry_the_request_url() {
+        // Nothing listens here: the chunk request fails to connect.
+        let drive = HttpDrive::with_base(reqwest::Client::new(), CountingTokens::default(), "http://127.0.0.1:9".into(), RetryPolicy::immediate(1));
+        let session = "http://127.0.0.1:9/upload/files?upload_id=SECRET-SESSION";
+        let error = drive.upload_chunk(session, 0, Bytes::from_static(b"x"), 1).await.unwrap_err();
+        assert!(matches!(error, DriveError::Network(_)));
+        let text = format!("{error} {error:?}");
+        assert!(!text.contains("SECRET-SESSION") && !text.contains("upload_id"), "{text}");
     }
 
     #[tokio::test]

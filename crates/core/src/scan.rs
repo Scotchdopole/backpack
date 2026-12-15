@@ -125,8 +125,15 @@ impl Walk {
     }
 }
 
-/// Lists `scope` (or the whole folder) under `root`. Blocking.
-pub fn walk(root: &Path, scope: Option<&RelPath>) -> Result<Walk, ScanError> {
+/// Backpack's own data folder as a path inside `root`, if it is there: it is
+/// never backed up (its database and log change with every upload).
+pub fn own_data_inside(root: &Path, data_dir: &Path) -> Option<RelPath> {
+    // Resolved, so letter case and short names cannot hide the relation.
+    RelPath::of(&fs::canonicalize(root).ok()?, &fs::canonicalize(data_dir).ok()?)
+}
+
+/// Lists `scope` (or the whole folder) under `root`, leaving out `skip`. Blocking.
+pub fn walk(root: &Path, scope: Option<&RelPath>, skip: Option<&RelPath>) -> Result<Walk, ScanError> {
     if !root.is_dir() {
         return Err(ScanError::FolderNotFound);
     }
@@ -136,6 +143,7 @@ pub fn walk(root: &Path, scope: Option<&RelPath>) -> Result<Walk, ScanError> {
         None => pending.push(None),
         // Changes inside excluded items (e.g. "$RECYCLE.BIN/…") are not ours.
         Some(scope) if scope.as_str().split('/').any(is_excluded) => {}
+        Some(scope) if skip.is_some_and(|skip| scope.is_within(skip)) => {}
         Some(scope) => match fs::symlink_metadata(scope.to_local(root)) {
             Ok(meta) => pending.extend(walk.observe(scope.clone(), &meta).map(Some)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -175,6 +183,9 @@ pub fn walk(root: &Path, scope: Option<&RelPath>) -> Result<Walk, ScanError> {
                 continue;
             }
             let path = RelPath::child(dir.as_ref(), name);
+            if skip.is_some_and(|skip| path.is_within(skip)) {
+                continue;
+            }
             // Case-sensitive folders can hold "a.txt" and "A.txt"; Drive
             // paths here are case-insensitive, so only the first is kept.
             if !names.insert(name.to_lowercase()) {
@@ -325,7 +336,7 @@ mod tests {
         fn scan_in(&mut self, scope: Option<&str>) {
             self.now += 1;
             let scope = scope.map(|s| RelPath::parse(s).unwrap());
-            let walk = walk(&self.root(), scope.as_ref()).unwrap();
+            let walk = walk(&self.root(), scope.as_ref(), None).unwrap();
             apply(&self.store, self.set, &self.root(), scope.as_ref(), walk, self.now).unwrap();
         }
 
@@ -429,7 +440,7 @@ mod tests {
         fx.write("a.txt", "a");
         fx.scan();
         let missing = fx.dir.path().join("does-not-exist");
-        assert!(matches!(walk(&missing, None), Err(ScanError::FolderNotFound)));
+        assert!(matches!(walk(&missing, None, None), Err(ScanError::FolderNotFound)));
         assert!(fx.present("a.txt").is_some());
     }
 

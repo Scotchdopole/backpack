@@ -10,6 +10,10 @@ Security is a design constraint in every phase, not a final step.
 - The refresh token is stored only in **Windows Credential Manager** (`keyring-core` + Windows store).
   Access tokens live in memory only. No token ever reaches the interface, a log, a config
   file or the database.
+- A resumable upload's session URL lets whoever holds it upload to that one file for about
+  a week. It is kept in the database only while that upload is unfinished (so it can resume
+  after a restart) and removed when it completes. It never reaches a log: network errors
+  are stored without their request URL.
 - `.gitignore` excludes `.env*`, `client_secret*.json`, `/secrets/`, databases and logs.
 
 ## OAuth
@@ -36,15 +40,20 @@ Security is a design constraint in every phase, not a final step.
   downloaded by reading them.
 - Remote names are never used to build local paths (nothing is ever downloaded).
 - Files are opened read-only with sharing that does not block other applications.
+- Backpack's own data folder (`%APPDATA%\Backpack`: database, logs, client file) is never
+  backed up, even when it lies inside the chosen folder.
 
 ## Interface (WebView)
 - Strict Content-Security-Policy (`src-tauri/tauri.conf.json`): only bundled scripts,
   styles and fonts; IPC only. Prototype freezing on.
 - Capabilities grant the window only the commands it uses (`src-tauri/capabilities/`).
+  Plugins (dialog, opener, autostart, notification) are reachable only from Rust; the
+  interface names an action, and the URLs and paths it opens are fixed in the shell.
+- A second launch only brings the running window forward; its arguments are ignored.
 - The interface never receives tokens or credentials.
 
 ## Logs
-- Local only, rotated. Never tokens, auth codes or headers. File paths are logged because
+- Local only, rotated. Never tokens, auth codes, headers or request URLs. File paths are logged because
   they are needed to explain which file failed; logs stay on the machine.
 
 ## Review checklist (each phase)

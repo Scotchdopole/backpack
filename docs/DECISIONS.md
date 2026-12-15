@@ -127,3 +127,19 @@ Errors reach the interface as codes; `copy.ts` turns them into words.
 ## D24 — Wake from sleep by clock gap (Phase 5)
 A 30-second tick that finds more than 90 seconds passed means the PC slept; Backpack then
 rescans. No power-event subscription needed.
+
+## D25 — Backpack's data folder is never backed up (Phase 6, user-approved)
+If the chosen folder contains `%APPDATA%\Backpack` (e.g. a whole user profile), that folder
+is left out of scans and watcher events. Otherwise its database and log, which change with
+every upload, would be uploaded endlessly.
+
+## D26 — Partial indexes for status counts (Phase 6)
+Status is recomputed on every engine wake-up. Two partial indexes (pending uploads, failing
+items) keep those counts from reading every entry of a large folder. Measured with the fake
+Drive: 10,000 files back up in ~4 min locally (Drive's own latency dominates in practice);
+a rescan of an unchanged 10,000-file folder takes ~0.15 s. `synchronous=FULL` is kept.
+
+## D27 — The twelve one-way safety tests (Phase 6)
+`crates/core/src/one_way_tests.rs` holds the brief's twelve tests, numbered as there, each
+running the whole engine against the fake Drive with a database file. They also assert
+that only additive Drive operations happen and that no earlier item or version is lost.

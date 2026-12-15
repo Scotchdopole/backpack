@@ -83,7 +83,8 @@ fn setup(app: &AppHandle, data_dir: PathBuf, hidden: bool) -> Result<(), Box<dyn
         client_file: data_dir.join("google-client.json"),
         open_browser: Arc::new(move |url| opener.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())),
     };
-    let controller = Arc::new(Controller::new(google, WindowsNetwork, Timing::default(), Arc::new(SharedStore::new(store))));
+    let store = Arc::new(SharedStore::new(store));
+    let controller = Arc::new(Controller::new(google, WindowsNetwork, Timing::default(), store, data_dir.clone()));
     app.manage(Shared { app: controller.clone(), data_dir });
     tray::create(app)?;
 

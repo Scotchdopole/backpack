@@ -109,6 +109,10 @@ fn parent_key(path: &RelPath) -> String {
 }
 
 /// SQL condition: `path_key` is `?2` or inside it (`?2` = '' means everything).
+/// Present and not (fully) in Drive. Matches the `entries_pending` index exactly.
+const NEEDS_UPLOAD: &str =
+    "present = 1 AND (drive_id IS NULL OR synced_size IS NOT local_size OR synced_mtime IS NOT local_mtime)";
+
 const IN_SCOPE: &str = "(?2 = '' OR path_key = ?2 OR substr(path_key, 1, length(?2) + 1) = ?2 || '/')";
 
 impl Store {
@@ -259,12 +263,7 @@ impl Store {
 
     /// Files whose local content differs from Drive, smallest first.
     pub fn files_to_upload(&self, set: i64) -> Result<Vec<Entry>, StoreError> {
-        self.query_entries(
-            "WHERE set_id = ?1 AND present = 1 AND kind = 'file'
-               AND (drive_id IS NULL OR synced_size IS NOT local_size OR synced_mtime IS NOT local_mtime)
-             ORDER BY local_size, id",
-            set,
-        )
+        self.query_entries(&format!("WHERE set_id = ?1 AND {NEEDS_UPLOAD} AND kind = 'file' ORDER BY local_size, id"), set)
     }
 
     /// Items already in Drive whose Drive name or folder no longer matches
@@ -368,7 +367,8 @@ impl Store {
     /// Present files that have failed since before `since` (ms).
     pub fn failing_since_before(&self, set: i64, since: i64) -> Result<Vec<Entry>, StoreError> {
         let mut statement = self.conn.prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM entries WHERE set_id = ?1 AND present = 1 AND failing_since <= ?2 ORDER BY rel_path"
+            "SELECT {COLUMNS} FROM entries
+             WHERE set_id = ?1 AND present = 1 AND failing_since IS NOT NULL AND failing_since <= ?2 ORDER BY rel_path"
         ))?;
         let rows = statement.query_map(params![set, since], entry)?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -379,16 +379,15 @@ impl Store {
     /// What is still to do: files to upload and their bytes, plus folders to
     /// create, leaving out files failing since before `stuck_before`.
     pub fn pending(&self, set: i64, stuck_before: i64) -> Result<Pending, StoreError> {
-        let mut statement = self.conn.prepare_cached(
+        // Folders have no sizes or times, so for them this is "not in Drive yet".
+        let mut statement = self.conn.prepare_cached(&format!(
             "SELECT
                 count(*) FILTER (WHERE kind = 'file'),
                 coalesce(sum(local_size) FILTER (WHERE kind = 'file'), 0),
                 count(*) FILTER (WHERE kind = 'dir')
              FROM entries
-             WHERE set_id = ?1 AND present = 1 AND (failing_since IS NULL OR failing_since > ?2)
-               AND (drive_id IS NULL
-                    OR (kind = 'file' AND (synced_size IS NOT local_size OR synced_mtime IS NOT local_mtime)))",
-        )?;
+             WHERE set_id = ?1 AND {NEEDS_UPLOAD} AND (failing_since IS NULL OR failing_since > ?2)"
+        ))?;
         Ok(statement.query_row(params![set, stuck_before], |row| {
             Ok(Pending { files: row.get(0)?, bytes: row.get(1)?, folders: row.get(2)? })
         })?)
@@ -491,6 +490,33 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_queries_use_their_partial_indexes() {
+        let store = Store::open_in_memory().unwrap();
+        for (query, index) in [
+            (
+                format!("SELECT count(*) FROM entries WHERE set_id = 1 AND {NEEDS_UPLOAD} AND (failing_since IS NULL OR failing_since > 0)"),
+                "entries_pending",
+            ),
+            (format!("SELECT id FROM entries WHERE set_id = 1 AND {NEEDS_UPLOAD} AND kind = 'file' ORDER BY local_size, id"), "entries_pending"),
+            (
+                "SELECT id FROM entries WHERE set_id = 1 AND present = 1 AND failing_since IS NOT NULL AND failing_since <= 5 ORDER BY rel_path"
+                    .to_owned(),
+                "entries_failing",
+            ),
+        ] {
+            let plan: Vec<String> = store
+                .conn
+                .prepare(&format!("EXPLAIN QUERY PLAN {query}"))
+                .unwrap()
+                .query_map([], |row| row.get::<_, String>(3))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert!(plan.iter().any(|step| step.contains(index)), "{query}: {plan:?}");
+        }
+    }
 
     fn path(value: &str) -> RelPath {
         RelPath::parse(value).unwrap()

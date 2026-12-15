@@ -59,6 +59,13 @@ pub enum AuthError {
     Secrets(String),
 }
 
+impl AuthError {
+    /// Without the request URL, so nothing about the request reaches a log.
+    pub(crate) fn network(error: reqwest::Error) -> Self {
+        AuthError::Network(error.without_url())
+    }
+}
+
 /// Google's OAuth endpoints; replaced by a mock server in tests.
 #[derive(Debug, Clone)]
 pub struct AuthEndpoints {
@@ -206,9 +213,9 @@ impl<S: SecretStore> GoogleSession<S> {
     async fn request_tokens(&self, grant: &[(&str, &str)]) -> Result<TokenResponse, AuthError> {
         let mut form = vec![("client_id", self.client.client_id.as_str()), ("client_secret", &self.client.client_secret)];
         form.extend_from_slice(grant);
-        let response = self.http.post(&self.endpoints.token).form(&form).send().await.map_err(AuthError::Network)?;
+        let response = self.http.post(&self.endpoints.token).form(&form).send().await.map_err(AuthError::network)?;
         let status = response.status();
-        let body = response.bytes().await.map_err(AuthError::Network)?;
+        let body = response.bytes().await.map_err(AuthError::network)?;
         if status.is_success() {
             return serde_json::from_slice(&body)
                 .map_err(|_| AuthError::Protocol("malformed token response".into()));

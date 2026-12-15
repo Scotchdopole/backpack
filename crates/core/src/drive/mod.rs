@@ -114,6 +114,14 @@ pub enum DriveError {
     Api { status: u16, reason: String },
 }
 
+impl DriveError {
+    /// Without the request URL: an upload session's URL lets anyone holding it
+    /// upload to that file, so it must never reach a log.
+    pub(crate) fn network(error: reqwest::Error) -> Self {
+        DriveError::Network(error.without_url())
+    }
+}
+
 /// Everything Backpack may do in Google Drive. Only additive operations.
 pub trait DriveApi: Send + Sync {
     /// The signed-in account's email address.

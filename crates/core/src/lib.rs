@@ -17,6 +17,13 @@ pub mod status;
 pub mod store;
 pub mod upload;
 
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod one_way_tests;
+#[cfg(test)]
+mod hardening_tests;
+
 use std::time::Duration;
 
 /// The HTTP client for all Google traffic: HTTPS only, sensible timeouts.

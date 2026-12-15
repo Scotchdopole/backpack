@@ -60,7 +60,7 @@ async fn run() -> Result<(), String> {
     let store = Store::open(&work.join("backpack.sqlite")).map_err(|e| e.to_string())?;
     let set = store.create_backup_set(&root).map_err(|e| e.to_string())?.id;
     let store = Arc::new(SharedStore::new(store));
-    let backup = Backup { set, root: root.clone(), destination: destination.clone() };
+    let backup = Backup { set, root: root.clone(), destination: destination.clone(), skip: None };
     let handle = engine::start(drive.clone(), store.clone(), backup, WindowsNetwork, Timing::default(), false);
 
     println!("\n1. Initial backup");
