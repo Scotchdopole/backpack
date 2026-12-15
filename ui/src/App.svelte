@@ -3,19 +3,20 @@
   import MainView from "./components/MainView.svelte";
   import TitleBar from "./components/TitleBar.svelte";
   import type { Action } from "./lib/actions";
+  import { errorText } from "./lib/copy";
+  import type { Backend } from "./lib/shell";
   import type { Details, StatusSnapshot } from "./lib/status";
 
   let {
+    backend,
     initialSnapshot,
     initialDetails,
     initialView,
-    onAction,
   }: {
+    backend: Backend;
     initialSnapshot: StatusSnapshot;
     initialDetails: Details;
     initialView: "main" | "details";
-    /** Returns the next snapshot when the action changes what is shown. */
-    onAction: (action: Action, current: StatusSnapshot) => StatusSnapshot | null;
   } = $props();
 
   // svelte-ignore state_referenced_locally -- props seed local state once
@@ -24,6 +25,24 @@
   let details = $state(initialDetails);
   // svelte-ignore state_referenced_locally
   let view = $state(initialView);
+  /** What went wrong with the last action, if anything. */
+  let notice = $state<string | null>(null);
+
+  $effect(() =>
+    backend.subscribe((next) => {
+      snapshot = next;
+      if (view === "details") void refreshDetails();
+    }),
+  );
+
+  async function refreshDetails() {
+    details = await backend.details();
+  }
+
+  function showDetails() {
+    view = "details";
+    void refreshDetails();
+  }
 
   // Relative times ("2 minutes ago") stay honest without a re-render storm.
   let now = $state(Date.now());
@@ -34,25 +53,33 @@
 
   const configured = $derived(snapshot.state.kind !== "setup" && snapshot.state.kind !== "connecting");
 
-  function act(action: Action) {
+  async function act(action: Action) {
     if (action === "showDetails") {
-      view = "details";
+      showDetails();
       return;
     }
-    const next = onAction(action, snapshot);
-    if (next) snapshot = next;
+    notice = null;
+    const error = await backend.act(action);
+    if (error) notice = errorText(error);
+    if (view === "details") void refreshDetails();
+  }
+
+  async function setStartAtLogin(enabled: boolean) {
+    const error = await backend.setStartAtLogin(enabled);
+    if (error) notice = errorText(error);
+    void refreshDetails();
   }
 </script>
 
 <div class="window">
-  <TitleBar {view} onSettings={configured ? () => (view = "details") : null} onBack={() => (view = "main")} />
+  <TitleBar {view} onSettings={configured ? showDetails : null} onBack={() => (view = "main")} />
 
   <div class="panes" class:showing-details={view === "details"}>
     <div class="pane" inert={view !== "main"}>
-      <MainView {snapshot} {now} {act} />
+      <MainView {snapshot} {now} {notice} {act} />
     </div>
     <div class="pane" inert={view !== "details"}>
-      <DetailsView {snapshot} {details} {now} setStartAtLogin={(value) => (details.startAtLogin = value)} />
+      <DetailsView {snapshot} {details} {now} {act} {setStartAtLogin} />
     </div>
   </div>
 </div>

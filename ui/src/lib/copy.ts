@@ -107,3 +107,43 @@ export function describe(snapshot: StatusSnapshot, now: number): StateCopy {
       }
   }
 }
+
+/** What went wrong with an action, from the shell's error code. */
+export function errorText(code: string): string {
+  switch (code) {
+    case "notAFolder":
+      return "That isn’t a folder. Choose a folder to back up.";
+    case "googleClientMissing":
+      return "Backpack isn’t set up for Google yet: google-client.json is missing from %APPDATA%\\Backpack.";
+    case "signInDenied":
+      return "Google Drive access wasn’t allowed. Try again and keep the Drive permission ticked.";
+    case "signInTimedOut":
+      return "Sign-in took too long. Try again.";
+    case "browser":
+      return "Your browser couldn’t be opened.";
+    case "offline":
+      return "Couldn’t reach Google. Check your connection and try again.";
+    default:
+      return "Something went wrong. Details are in the log.";
+  }
+}
+
+/** Why a file is listed under Needs attention, from its reason code. */
+export function issueText(code: string): string {
+  switch (code) {
+    case "link":
+      return "A link to another place, skipped";
+    case "online-only":
+      return "Online-only, not on this PC";
+    case "unreadable":
+      return "Can’t be read. Another app may be using it";
+    case "unsupported-name":
+      return "Its name isn’t supported";
+    case "changing":
+      return "Keeps changing, waiting for a quiet moment";
+    case "verification":
+      return "Upload couldn’t be verified, retrying";
+    default:
+      return "Google Drive didn’t accept it, retrying";
+  }
+}

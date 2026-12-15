@@ -118,6 +118,7 @@ pub fn start<D: DriveApi + 'static, N: Network>(
     backup: Backup,
     network: N,
     timing: Timing,
+    paused: bool,
 ) -> EngineHandle {
     let (commands, command_rx) = mpsc::unbounded_channel();
     let (events, event_rx) = mpsc::unbounded_channel();
@@ -135,7 +136,7 @@ pub fn start<D: DriveApi + 'static, N: Network>(
         status: status_tx,
         events,
         watcher: None,
-        paused: false,
+        paused,
         folder_missing: false,
         blocked: None,
         connection: Connection::Unmetered,
@@ -379,12 +380,22 @@ impl<D: DriveApi + 'static, N: Network> Engine<D, N> {
                 self.soon();
             }
             Ok(Err(ScanError::FolderNotFound)) => {
+                if !self.folder_missing {
+                    log::warn!("folder not found: {}", self.shared.backup.root.display());
+                }
                 self.folder_missing = true;
                 self.watcher = None;
                 self.full_scan_due = true; // look again when it may be back
             }
             // A database problem: try again with the next scan.
-            Ok(Err(ScanError::Store(_))) | Err(_) => self.full_scan_due = true,
+            Ok(Err(ScanError::Store(error))) => {
+                log::warn!("scan could not be recorded: {error}");
+                self.full_scan_due = true;
+            }
+            Err(error) => {
+                log::warn!("scan stopped: {error}");
+                self.full_scan_due = true;
+            }
         }
         if self.full_scan_due {
             // Do not spin: the next attempt waits for the poll interval.
@@ -441,6 +452,9 @@ impl<D: DriveApi + 'static, N: Network> Engine<D, N> {
     fn after_pass(&mut self, report: PassReport) {
         let timing = self.shared.timing;
         let now = Instant::now();
+        if let Some(stop) = report.stop {
+            log::warn!("uploads stopped: {stop:?}");
+        }
         match report.stop {
             Some(Stop::Attention(attention)) => self.blocked = Some(attention),
             Some(Stop::FolderMissing) => {
@@ -496,6 +510,9 @@ impl<D: DriveApi + 'static, N: Network> Engine<D, N> {
     fn publish(&self) {
         let snapshot = self.snapshot();
         self.status.send_if_modified(|current| {
+            if current.state != snapshot.state {
+                log::info!("state: {:?}", snapshot.state);
+            }
             let changed = *current != snapshot;
             *current = snapshot;
             changed
@@ -638,7 +655,7 @@ async fn run_pass<D: DriveApi>(shared: Arc<Shared<D>>, checks: Checks) -> PassRe
             report.next_ready_ms = Some(report.next_ready_ms.map_or(ready_at, |at: i64| at.min(ready_at)));
             continue;
         }
-        sizes.insert(file.id, file.local.map_or(0, |stamp| stamp.size));
+        sizes.insert(file.id, (file.local.map_or(0, |stamp| stamp.size), file.rel_path));
         queue.push_back(file.id);
     }
 
@@ -657,7 +674,10 @@ async fn run_pass<D: DriveApi>(shared: Arc<Shared<D>>, checks: Checks) -> PassRe
                 Ok(outcome @ (Uploaded::Done | Uploaded::AlreadyInDrive)) => {
                     report.uploaded += u64::from(outcome == Uploaded::Done);
                     shared.files_done.fetch_add(1, Ordering::Relaxed);
-                    let size = sizes.get(&id).copied().unwrap_or(0);
+                    let size = sizes.get(&id).map_or(0, |(size, _)| *size);
+                    if outcome == Uploaded::Done {
+                        log::info!("uploaded {}", sizes.get(&id).map_or("?", |(_, path)| path.as_str()));
+                    }
                     shared.bytes_done.fetch_add(u64::try_from(size).unwrap_or(0), Ordering::Relaxed);
                     with_store(&shared.store, |s| s.clear_failure(id))
                 }
@@ -670,16 +690,19 @@ async fn run_pass<D: DriveApi>(shared: Arc<Shared<D>>, checks: Checks) -> PassRe
                     Ok(())
                 }
                 Ok(Uploaded::NotEligible) => Ok(()),
-                Err(error) => match stop_for(&error) {
-                    Some(stop) => {
-                        report.stop = Some(stop);
-                        Ok(())
+                Err(error) => {
+                    log::warn!("could not upload {}: {error}", sizes.get(&id).map_or("?", |(_, path)| path.as_str()));
+                    match stop_for(&error) {
+                        Some(stop) => {
+                            report.stop = Some(stop);
+                            Ok(())
+                        }
+                        None => {
+                            report.failing = true;
+                            with_store(&shared.store, |s| s.record_failure(id, &failure_text(&error), now))
+                        }
                     }
-                    None => {
-                        report.failing = true;
-                        with_store(&shared.store, |s| s.record_failure(id, &failure_text(&error), now))
-                    }
-                },
+                }
             };
             if noted.is_err() && report.stop.is_none() {
                 report.stop = Some(Stop::Later);
@@ -783,7 +806,7 @@ mod tests {
             std::fs::write(path, content).unwrap();
         }
         std::fs::create_dir_all(&root).unwrap();
-        let mut store = Store::open(&dir.path().join("backpack.sqlite")).unwrap();
+        let store = Store::open(&dir.path().join("backpack.sqlite")).unwrap();
         let set = store.create_backup_set(&root).unwrap().id;
         let store = Arc::new(SharedStore::new(store));
         let drive = Arc::new(FakeDrive::default());
@@ -795,7 +818,7 @@ mod tests {
             root: root.clone(),
             destination: Destination { folder: destination.clone(), display_path: "Backpack › Docs".into() },
         };
-        let handle = start(drive.clone(), store.clone(), backup.clone(), network.clone(), timing());
+        let handle = start(drive.clone(), store.clone(), backup.clone(), network.clone(), timing(), false);
         Running { _dir: dir, root, drive, store, backup, destination, network, handle }
     }
 
@@ -832,7 +855,7 @@ mod tests {
             self.handle.shutdown().await;
             drop(self.store);
             let store = Arc::new(SharedStore::new(Store::open(&self._dir.path().join("backpack.sqlite")).unwrap()));
-            self.handle = start(self.drive.clone(), store.clone(), self.backup.clone(), self.network.clone(), timing());
+            self.handle = start(self.drive.clone(), store.clone(), self.backup.clone(), self.network.clone(), timing(), false);
             self.store = store;
             self
         }

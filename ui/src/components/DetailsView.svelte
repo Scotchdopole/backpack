@@ -6,6 +6,8 @@
   import Icon from "./Icon.svelte";
   import Route from "./Route.svelte";
   import Toggle from "./Toggle.svelte";
+  import type { Action } from "../lib/actions";
+  import { issueText } from "../lib/copy";
   import { ago } from "../lib/format";
   import type { Details, StatusSnapshot } from "../lib/status";
 
@@ -13,11 +15,13 @@
     snapshot,
     details,
     now,
+    act,
     setStartAtLogin,
   }: {
     snapshot: StatusSnapshot;
     details: Details;
     now: number;
+    act: (action: Action) => void;
     setStartAtLogin: (value: boolean) => void;
   } = $props();
 </script>
@@ -27,8 +31,10 @@
     <h2>Backup</h2>
     <Route localFolder={snapshot.localFolder} destination={snapshot.destination} />
     <div class="links">
-      <button class="link" type="button">Change folder</button>
-      <button class="link" type="button">Open in Drive <Icon name="external" size={13} /></button>
+      <button class="link" type="button" onclick={() => act("chooseFolder")}>Change folder</button>
+      <button class="link" type="button" onclick={() => act("openInDrive")}>
+        Open in Drive <Icon name="external" size={13} />
+      </button>
     </div>
   </section>
 
@@ -39,7 +45,7 @@
         {#each details.issues as issue (issue.path)}
           <li>
             <span class="primary-line" title={issue.path}>{issue.path}</span>
-            <span class="secondary-line attention">{issue.reason}</span>
+            <span class="secondary-line attention">{issueText(issue.reason)}</span>
           </li>
         {/each}
       </ul>
@@ -75,7 +81,7 @@
     <div class="rule split">
       <span class="value">{details.account ?? "Not connected"}</span>
       {#if details.account}
-        <button class="link" type="button">Disconnect</button>
+        <button class="link" type="button" onclick={() => act("disconnect")}>Disconnect</button>
       {/if}
     </div>
   </section>
@@ -84,7 +90,7 @@
     <h2>About</h2>
     <div class="rule split">
       <span class="value">Backpack {details.version}</span>
-      <button class="link" type="button">Open logs folder</button>
+      <button class="link" type="button" onclick={() => act("openLogs")}>Open logs folder</button>
     </div>
   </section>
 </div>

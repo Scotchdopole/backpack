@@ -5,6 +5,7 @@
 // and click through setup and pause/resume as the real app will behave.
 
 import type { Action } from "./lib/actions";
+import type { Backend } from "./lib/shell";
 import type { BackupState, Details, StatusSnapshot } from "./lib/status";
 
 const minute = 60_000;
@@ -54,8 +55,8 @@ export const previewDetails: Details = {
   startAtLogin: true,
   version: "0.1.0",
   issues: [
-    { path: String.raw`Finance\2026\ledger.xlsx`, reason: "Open in another app" },
-    { path: String.raw`Mail\archive.pst`, reason: "Open in another app" },
+    { path: String.raw`Finance\2026\ledger.xlsx`, reason: "unreadable" },
+    { path: String.raw`Mail\archive.pst`, reason: "unreadable" },
   ],
   recent: [
     { name: "Quarterly report.docx", folder: String.raw`Work\Reports`, at: Date.now() - 2 * minute },
@@ -72,8 +73,34 @@ export function initialPreview(search: string): { snapshot: StatusSnapshot; view
   return { snapshot: snapshotFor(state), view: params.get("view") === "details" ? "details" : "main" };
 }
 
-/** How the real app will move between states, so the preview can be clicked through. */
-export function previewNext(current: BackupState, action: Action): BackupState | null {
+/** A stand-in backend that walks through the states the way the app does. */
+export function previewBackend(initial: StatusSnapshot): Backend {
+  let current = initial;
+  const listeners = new Set<(snapshot: StatusSnapshot) => void>();
+  return {
+    status: async () => current,
+    subscribe(update) {
+      listeners.add(update);
+      return () => listeners.delete(update);
+    },
+    async act(action: Action) {
+      const next = previewNext(current.state, action);
+      if (next) {
+        current = snapshotFor(next);
+        listeners.forEach((update) => update(current));
+      }
+      return null;
+    },
+    details: async () => previewDetails,
+    setStartAtLogin: async (enabled) => {
+      previewDetails.startAtLogin = enabled;
+      return null;
+    },
+  };
+}
+
+/** How the real app moves between states, so the preview can be clicked through. */
+function previewNext(current: BackupState, action: Action): BackupState | null {
   switch (action) {
     case "chooseFolder":
       return states.connectDrive;

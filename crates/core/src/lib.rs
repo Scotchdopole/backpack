@@ -4,10 +4,12 @@
 //! tested without a window, a tray or a real Google account
 //! (see `docs/ARCHITECTURE.md`).
 
+pub mod app;
 pub mod auth;
 pub mod destination;
 pub mod drive;
 pub mod engine;
+pub mod logs;
 pub mod network;
 pub mod relpath;
 pub mod scan;

@@ -303,7 +303,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
-            let mut store = Store::open_in_memory().unwrap();
+            let store = Store::open_in_memory().unwrap();
             let set = store.create_backup_set(dir.path()).unwrap().id;
             Self { dir, store, set, now: 0 }
         }

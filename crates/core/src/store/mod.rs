@@ -104,6 +104,11 @@ const MIGRATIONS: &[&str] = &[
     // identical copies already in an existing destination ("continue it").
     "ALTER TABLE backup_sets ADD COLUMN last_backup_at INTEGER;
      ALTER TABLE backup_sets ADD COLUMN match_existing INTEGER NOT NULL DEFAULT 0;",
+    // 4: small app settings (paused, start-at-sign-in asked, account shown).
+    "CREATE TABLE settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    ) STRICT;",
 ];
 
 impl Store {
@@ -136,6 +141,19 @@ impl Store {
         Ok(())
     }
 
+    pub fn setting(&self, key: &str) -> Result<Option<String>, StoreError> {
+        Ok(self.conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| row.get(0)).optional()?)
+    }
+
+    /// Stores a setting; `None` removes it.
+    pub fn set_setting(&self, key: &str, value: Option<&str>) -> Result<(), StoreError> {
+        match value {
+            Some(value) => self.conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)", params![key, value])?,
+            None => self.conn.execute("DELETE FROM settings WHERE key = ?1", [key])?,
+        };
+        Ok(())
+    }
+
     /// The current backup set (v1 has at most one in use: the newest).
     pub fn backup_set(&self) -> Result<Option<BackupSet>, StoreError> {
         Ok(self
@@ -160,13 +178,13 @@ impl Store {
     }
 
     /// Starts a new backup set. An earlier set's rows stay (its Drive backup is untouched).
-    pub fn create_backup_set(&mut self, local_root: &Path) -> Result<BackupSet, StoreError> {
+    pub fn create_backup_set(&self, local_root: &Path) -> Result<BackupSet, StoreError> {
         let root = local_root.to_str().ok_or(StoreError::NonUnicodePath)?;
         self.conn.execute("INSERT INTO backup_sets (local_root) VALUES (?1)", params![root])?;
         Ok(BackupSet { id: self.conn.last_insert_rowid(), local_root: local_root.to_owned(), destination: None })
     }
 
-    pub fn set_destination(&mut self, set_id: i64, destination: &Destination) -> Result<(), StoreError> {
+    pub fn set_destination(&self, set_id: i64, destination: &Destination) -> Result<(), StoreError> {
         self.conn.execute(
             "UPDATE backup_sets SET drive_folder_id = ?1, drive_display_path = ?2 WHERE id = ?3",
             params![destination.folder.as_str(), destination.display_path, set_id],
@@ -190,7 +208,7 @@ mod tests {
         let path = dir.path().join("backpack.sqlite");
         let destination = Destination { folder: DriveId::new("f1"), display_path: "Backpack › Documents".into() };
         {
-            let mut store = Store::open(&path).unwrap();
+            let store = Store::open(&path).unwrap();
             let set = store.create_backup_set(Path::new(r"D:\Documents")).unwrap();
             store.set_destination(set.id, &destination).unwrap();
         }
@@ -201,7 +219,7 @@ mod tests {
 
     #[test]
     fn the_newest_set_is_current_and_old_ones_are_kept() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         store.create_backup_set(Path::new(r"D:\Old")).unwrap();
         store.create_backup_set(Path::new(r"D:\New")).unwrap();
         assert_eq!(store.backup_set().unwrap().unwrap().local_root, PathBuf::from(r"D:\New"));

@@ -38,11 +38,12 @@ export interface StatusSnapshot {
   destination: string | null;
 }
 
-/** Details-view data. Not part of the engine contract yet (arrives in Phase 5). */
+/** Settings-view data (`crates/core/src/app.rs` → `Details`). */
 export interface Details {
   account: string | null;
   startAtLogin: boolean;
   version: string;
+  /** `reason` is a code; `copy.ts` turns it into words. */
   issues: { path: string; reason: string }[];
   recent: { name: string; folder: string; at: number }[];
 }

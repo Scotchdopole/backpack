@@ -106,3 +106,24 @@ elsewhere in Drive stays Backpack's: later versions still go to that same file.
 ## D21 — No separate `plan` or `watch` modules (Phase 4)
 The one-way rules ended up as queries over the records (`store`) and the reconcile step
 (`scan`); the watcher is a few lines in `engine`. Separate modules would only forward.
+
+## D22 — Phase 5 dependencies
+- `log` 0.4 (core): the logging facade. The file logger itself is ~100 lines in
+  `logs.rs` (1 MiB files, 3 kept) instead of a logging framework.
+- Tauri plugins, all version 2 and all driven from Rust commands, so the interface gets no
+  new permissions: `single-instance`, `autostart` (Run key, `--hidden`), `dialog` (folder
+  picker), `notification` (problems only), `opener` (fixed Google URLs, the logs folder).
+- Tauri features `tray-icon`, `image-png`; `windows-registry` 0.6 to read whether the
+  taskbar is light or dark, so the tray glyph stays visible on both.
+- `tokio` (`sync`, `time`) in the shell for the wake check and the folder picker.
+
+## D23 — Application flow lives in the core (Phase 5)
+`app::Controller` holds the setup steps, sign-in, the existing-destination question,
+pause (persisted in a `settings` table) and the engine's lifecycle, behind a `Google`
+trait, so the flow is tested against the fake Drive. The shell maps clicks to its methods.
+Choosing another folder starts a new backup set; the old backup stays in Drive untouched.
+Errors reach the interface as codes; `copy.ts` turns them into words.
+
+## D24 — Wake from sleep by clock gap (Phase 5)
+A 30-second tick that finds more than 90 seconds passed means the PC slept; Backpack then
+rescans. No power-event subscription needed.

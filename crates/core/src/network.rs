@@ -18,6 +18,7 @@ pub trait Network: Send + Sync + 'static {
 }
 
 /// Windows' own view, as shown in Settings → Network & internet.
+#[derive(Debug, Clone, Copy)]
 pub struct WindowsNetwork;
 
 impl Network for WindowsNetwork {

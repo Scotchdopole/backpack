@@ -21,7 +21,7 @@ buttons are wired to it in Phase 5.
 - Destination creation (`Backpack / <folder>`), adoption prompt, trashed/missing detection.
 - SQLite store started with the backup set.
 
-## Phase 4 — Backup engine ✅ (awaiting review)
+## Phase 4 — Backup engine ✅
 Delivered as tested library code plus a developer example (`backup_check`); the app
 starts the engine in Phase 5.
 - SQLite store and migrations; scanner; watcher; upload passes.
@@ -30,10 +30,11 @@ starts the engine in Phase 5.
 - Backoff, rate limits, offline and metered handling; periodic scans; `Rescan` for wake.
 - Continuing an existing destination (identical files linked, others uploaded beside).
 
-## Phase 5 — UI integration
-- Wire snapshots and actions through Tauri commands/events.
+## Phase 5 — UI integration ✅ (awaiting review)
+- Wire snapshots and actions through Tauri commands/events (`app` controller in the core).
 - Tray (glyph + badges, Open / Pause / Quit), hide-to-tray on close, single instance.
-- Start-at-login, notifications for problems, Settings actions.
+- Start-at-login (`--hidden`), notifications for problems, Settings actions.
+- Rescan after wake from sleep; local rotated logs.
 - Visual refinement in the real window.
 
 ## Phase 6 — Testing and hardening

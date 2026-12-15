@@ -1,5 +1,5 @@
-// Everything the user can ask for from the main window. The shell handles
-// these from Phase 3 on; until then only the design preview reacts.
+// Everything the user can ask for. The shell handles each one
+// (`src-tauri/src/commands.rs`); in the browser the design preview reacts.
 
 export type Action =
   | "chooseFolder"
@@ -13,4 +13,7 @@ export type Action =
   | "resume"
   | "openDriveStorage"
   | "openDriveTrash"
+  | "openInDrive"
+  | "disconnect"
+  | "openLogs"
   | "showDetails";

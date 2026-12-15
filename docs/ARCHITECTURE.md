@@ -31,7 +31,6 @@ commands in Phase 3–5.
 | Module | Responsibility |
 |---|---|
 | `auth` | OAuth 2.0 loopback + PKCE + state; refresh; refresh token in Windows Credential Manager |
-| `auth` | (above) |
 | `drive` | `DriveApi` trait, `HttpDrive`, retry/backoff, in-memory `FakeDrive` for tests |
 | `destination` | Find or create `Backpack / <folder>`; detect trashed/missing; "(2)" naming for a fresh one |
 | `store` | SQLite (WAL, FULL sync), migrations by `user_version`; per-item records |
@@ -40,6 +39,8 @@ commands in Phase 3–5.
 | `upload` | Folders, renames/moves, content (multipart ≤ 5 MiB, resumable above), verification, keep-forever, re-upload of copies deleted in Drive |
 | `network` | Offline / metered / unmetered, from Windows |
 | `engine` | Watcher (`notify`), debounced and periodic scans, upload passes (3 at a time), pause, waiting states, status snapshots |
+| `app` | The flow around the engine: setup steps, sign-in, destination question, settings, pause, start/stop; `Details` for Settings |
+| `logs` | Local log file (`logs/backpack.log`, 1 MiB, 3 old files kept); never tokens |
 | `status` | The UI contract |
 
 ## One-way by construction *(binding)*
@@ -78,6 +79,7 @@ Files: `%APPDATA%\Backpack\google-client.json` (the user's OAuth client, see
 | `upload_sessions` | resumable session URI and the file version it is for — survives restarts |
 | `skipped` | links, online-only placeholders, unreadable folders, unsupported names |
 | `activity` | the last 20 uploads for Settings → Recent |
+| `settings` | paused, start-at-sign-in asked, account email |
 
 ## Scanning
 

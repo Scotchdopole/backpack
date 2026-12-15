@@ -476,7 +476,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
-            let mut store = Store::open_in_memory().unwrap();
+            let store = Store::open_in_memory().unwrap();
             let set = store.create_backup_set(dir.path()).unwrap().id;
             let drive = FakeDrive::default();
             let destination = drive.insert(&DriveId::my_drive(), "Docs", FOLDER_MIME_TYPE);

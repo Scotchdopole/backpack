@@ -11,7 +11,12 @@
   import { bytes, count } from "../lib/format";
   import type { StatusSnapshot } from "../lib/status";
 
-  let { snapshot, now, act }: { snapshot: StatusSnapshot; now: number; act: (action: Action) => void } = $props();
+  let {
+    snapshot,
+    now,
+    notice,
+    act,
+  }: { snapshot: StatusSnapshot; now: number; notice: string | null; act: (action: Action) => void } = $props();
 
   const copy = $derived(describe(snapshot, now));
   const state = $derived(snapshot.state);
@@ -37,6 +42,9 @@
     </h2>
     {#if copy.detail}
       <p class="detail">{copy.detail}</p>
+    {/if}
+    {#if notice}
+      <p class="notice" role="alert">{notice}</p>
     {/if}
 
     {#if progress}
@@ -157,7 +165,17 @@
     color: var(--muted);
     text-wrap: pretty;
   }
+  .notice {
+    max-width: 34em;
+    margin-top: var(--s-3);
+    font-size: var(--t-meta);
+    line-height: var(--lh-meta);
+    color: var(--attention);
+    text-wrap: pretty;
+  }
+
   /* Indent detail under the title text when a dot sits beside it. */
+  .title:has(.dot) ~ .notice,
   .title:has(.dot) + .detail,
   .title:has(.dot) ~ .progress {
     margin-left: calc(8px + var(--s-3));

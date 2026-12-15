@@ -497,7 +497,7 @@ mod tests {
     }
 
     fn store_with_set() -> (Store, i64) {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let set = store.create_backup_set(std::path::Path::new(r"D:\Docs")).unwrap().id;
         (store, set)
     }
