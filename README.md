@@ -9,8 +9,8 @@ A one-way backup of one folder on your Windows PC to Google Drive.
 Backpack copies the folder you choose to `My Drive / Backpack / <folder>` and keeps that copy
 current. It never deletes, overwrites or downloads anything in your Drive.
 
-**[Download for Windows](https://github.com/GITHUB_OWNER/backpack/releases/latest/download/Backpack-Setup.exe)**
-· [Website](https://GITHUB_OWNER.github.io/backpack/) · [Privacy policy](https://GITHUB_OWNER.github.io/backpack/privacy.html)
+**[Download for Windows](https://github.com/Scotchdopole/backpack/releases/latest/download/Backpack-Setup.exe)**
+· [Website](https://scotchdopole.github.io/backpack/) · [Privacy policy](https://scotchdopole.github.io/backpack/privacy.html)
 
 Free and open source (MIT). Windows 11, 64-bit. Installs for your user account, no administrator
 rights needed. The installer is not code-signed yet, so Windows may warn that the publisher is
@@ -64,7 +64,7 @@ always takes precedence.
 The one-way rules are tested end to end in
 [`crates/core/src/one_way_tests.rs`](crates/core/src/one_way_tests.rs).
 
-Found a problem? [Open an issue](https://github.com/GITHUB_OWNER/backpack/issues).
+Found a problem? [Open an issue](https://github.com/Scotchdopole/backpack/issues).
 
 ---
 
