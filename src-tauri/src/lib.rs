@@ -61,6 +61,7 @@ pub fn run() {
             commands::status,
             commands::details,
             commands::act,
+            commands::folder_act,
             commands::set_start_at_login
         ])
         .run(tauri::generate_context!())
@@ -75,7 +76,7 @@ fn setup(app: &AppHandle, data_dir: PathBuf, hidden: bool) -> Result<(), Box<dyn
     std::fs::create_dir_all(&data_dir)?;
     let store = Store::open(&data_dir.join("backpack.sqlite"))?;
     // Start in the tray only when there is a backup to run; setup needs the window.
-    let configured = store.backup_set()?.is_some_and(|set| set.destination.is_some());
+    let configured = store.backup_sets()?.iter().any(|set| set.destination.is_some());
 
     let opener = app.clone();
     let google = GoogleAccount {
@@ -95,13 +96,12 @@ fn setup(app: &AppHandle, data_dir: PathBuf, hidden: bool) -> Result<(), Box<dyn
     let handle = app.clone();
     let mut status = controller.status();
     tauri::async_runtime::spawn(async move {
-        let mut previous: Option<BackupState> = None;
+        let mut previous: Vec<Problem> = Vec::new();
         loop {
             let snapshot = status.borrow_and_update().clone();
             let _ = handle.emit("status", &snapshot);
             tray::update(&handle, &snapshot);
-            notify_problem(&handle, previous, &snapshot);
-            previous = Some(snapshot.state);
+            previous = notify_problems(&handle, &previous, &snapshot);
             if status.changed().await.is_err() {
                 return;
             }
@@ -156,25 +156,59 @@ pub(crate) fn quit(app: &AppHandle) {
     });
 }
 
-/// Only problems the user must act on are notified (spec: sign-in, Drive
-/// full, files that stay unreadable), once each time they appear.
-fn notify_problem(app: &AppHandle, previous: Option<BackupState>, snapshot: &StatusSnapshot) {
-    let BackupState::NeedsAttention { reason } = snapshot.state else { return };
-    let already = matches!(previous, Some(BackupState::NeedsAttention { reason: before })
-        if std::mem::discriminant(&before) == std::mem::discriminant(&reason));
-    if already {
-        return;
+/// A problem worth a notification: for the account (`folder` is `None`)
+/// or for one folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Problem {
+    folder: Option<String>,
+    reason: Attention,
+}
+
+/// The problems the user must act on, each once.
+fn problems(snapshot: &StatusSnapshot) -> Vec<Problem> {
+    let mut found = Vec::new();
+    for folder in &snapshot.folders {
+        let BackupState::NeedsAttention { reason } = folder.state else { continue };
+        let problem = match reason {
+            Attention::SignInAgain | Attention::DriveFull => Problem { folder: None, reason },
+            Attention::UnreadableFiles { .. } => Problem { folder: Some(folder.name.clone()), reason },
+            Attention::DestinationTrashed | Attention::DestinationMissing => continue,
+        };
+        if !found.contains(&problem) {
+            found.push(problem);
+        }
     }
-    let (title, body) = match reason {
-        Attention::SignInAgain => ("Sign in to Google again".to_owned(), "Backpack can't back up until you sign in.".to_owned()),
-        Attention::DriveFull => ("Google Drive is full".to_owned(), "Backups wait until there is free space.".to_owned()),
-        Attention::UnreadableFiles { count } => (
-            if count == 1 { "1 file couldn't be backed up".to_owned() } else { format!("{count} files couldn't be backed up") },
-            "Another app may be using them. Open Backpack for details.".to_owned(),
-        ),
-        Attention::DestinationTrashed | Attention::DestinationMissing => return,
+    found
+}
+
+/// Only problems the user must act on are notified (spec: sign-in, Drive
+/// full, files that stay unreadable), once each time they appear. Several
+/// folders at once make one notification. Returns the problems now present.
+fn notify_problems(app: &AppHandle, previous: &[Problem], snapshot: &StatusSnapshot) -> Vec<Problem> {
+    let now = problems(snapshot);
+    let same = |a: &Problem, b: &Problem| a.folder == b.folder && std::mem::discriminant(&a.reason) == std::mem::discriminant(&b.reason);
+    let new: Vec<&Problem> = now.iter().filter(|problem| !previous.iter().any(|before| same(before, problem))).collect();
+    let several = snapshot.folders.len() > 1;
+    let (title, body) = match new.as_slice() {
+        [] => return now,
+        [Problem { reason: Attention::SignInAgain, .. }, ..] => {
+            ("Sign in to Google again".to_owned(), "Backpack can't back up until you sign in.".to_owned())
+        }
+        [Problem { reason: Attention::DriveFull, .. }, ..] => {
+            ("Google Drive is full".to_owned(), "Backups wait until there is free space.".to_owned())
+        }
+        [Problem { folder, reason: Attention::UnreadableFiles { count } }] => {
+            let files = if *count == 1 { "1 file couldn't be backed up".to_owned() } else { format!("{count} files couldn't be backed up") };
+            let title = match folder {
+                Some(name) if several => format!("{name}: {files}"),
+                _ => files,
+            };
+            (title, "Another app may be using them. Open Backpack for details.".to_owned())
+        }
+        problems => (format!("{} folders need attention", problems.len()), "Open Backpack for details.".to_owned()),
     };
     if let Err(error) = app.notification().builder().title(title).body(body).show() {
         log::warn!("notification: {error}");
     }
+    now
 }

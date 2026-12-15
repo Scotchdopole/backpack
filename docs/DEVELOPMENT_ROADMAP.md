@@ -45,3 +45,14 @@ starts the engine in Phase 5.
 ## Phase 7 — Packaging and release
 Per-user NSIS installer (`scripts/release.ps1`, Google client built in), README, MIT licence,
 website with privacy policy (`site/`, GitHub Pages), GitHub release.
+
+## Phase 8 — Several folders (approved)
+Spec: `PRODUCT_SPECIFICATION.md`, "Several folders".
+- Core: all backup sets loaded; one engine per folder sharing one Drive client and upload pool;
+  overlap check; naming with the drive letter; stopping a folder keeps its records.
+- Status contract (`status.rs` ⇄ `status.ts`): combined state plus one entry per folder.
+- UI: folder list and row menu on the main window; Settings split into Backup and App tabs.
+- Tray and notifications name the folder.
+- Tests: the 12 one-way tests with two folders at once; a missing folder leaves the others
+  running; stopping a folder changes nothing in Drive; overlapping folders are refused.
+

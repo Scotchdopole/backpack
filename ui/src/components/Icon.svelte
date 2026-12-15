@@ -1,11 +1,11 @@
 <!--
   The complete icon set. Line icons on a 24px grid, 1.5px stroke.
-  Paths for settings, back and external are from Lucide (ISC licence,
+  Paths for settings, back, external and more are from Lucide (ISC licence,
   see docs/THIRD_PARTY.md); the window controls follow Windows 11's
   10px caption glyphs. Add an icon only when a screen truly needs one.
 -->
 <script lang="ts" module>
-  export type IconName = "settings" | "back" | "external" | "minimize" | "close";
+  export type IconName = "settings" | "back" | "external" | "more" | "minimize" | "close";
 </script>
 
 <script lang="ts">
@@ -45,6 +45,10 @@
       <path d="M15 3h6v6" />
       <path d="M10 14 21 3" />
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    {:else if name === "more"}
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
     {/if}
   </svg>
 {/if}

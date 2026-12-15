@@ -1,7 +1,7 @@
 # CLAUDE.md — Backpack
 
-Backpack is a small Windows 11 desktop utility that keeps a **one-way backup** of one local
-folder in Google Drive. Build less, polish more, protect the user's data.
+Backpack is a small Windows 11 desktop utility that keeps a **one-way backup** of local
+folders in Google Drive. Build less, polish more, protect the user's data.
 
 ## Read first
 - `docs/PRODUCT_SPECIFICATION.md` — every agreed requirement. Not there → ask, don't invent.

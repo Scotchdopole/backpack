@@ -36,6 +36,21 @@ export interface StatusSnapshot {
   lastBackupAt: number | null;
   localFolder: string | null;
   destination: string | null;
+  /** Every folder being backed up, in the order they were added. */
+  folders: FolderStatus[];
+  /** With several folders: the folder the state is about, when it is about one. */
+  subject: string | null;
+}
+
+/** One folder's row. */
+export interface FolderStatus {
+  id: number;
+  /** Its name in Drive, e.g. "Photos (D)". */
+  name: string;
+  localFolder: string;
+  destination: string | null;
+  state: BackupState;
+  progress: Progress | null;
 }
 
 /** Settings-view data (`crates/core/src/app.rs` → `Details`). */
@@ -44,6 +59,6 @@ export interface Details {
   startAtLogin: boolean;
   version: string;
   /** `reason` is a code; `copy.ts` turns it into words. */
-  issues: { path: string; reason: string }[];
+  issues: { path: string; reason: string; folder: string }[];
   recent: { name: string; folder: string; at: number }[];
 }

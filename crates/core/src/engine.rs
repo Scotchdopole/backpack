@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{Semaphore, SemaphorePermit, mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
@@ -32,7 +32,7 @@ use crate::upload::{UploadError, Uploaded, Uploader};
 
 /// The failure text for a file that keeps changing (not an error as such).
 const CHANGING: &str = "changing";
-/// Concurrent uploads.
+/// Concurrent uploads, for all folders together.
 const WORKERS: usize = 3;
 /// More changed paths than this at once: scan everything instead.
 const MAX_SCOPES: usize = 64;
@@ -91,6 +91,34 @@ pub struct Backup {
     pub skip: Option<RelPath>,
 }
 
+/// Upload slots shared by every folder's engine. A folder's first backup may
+/// use all but one, so changes in folders already backed up never wait
+/// behind it.
+pub struct UploadPool {
+    slots: Semaphore,
+    first_backups: Semaphore,
+}
+
+impl Default for UploadPool {
+    fn default() -> Self {
+        Self { slots: Semaphore::new(WORKERS), first_backups: Semaphore::new(WORKERS - 1) }
+    }
+}
+
+/// Held while one file uploads.
+struct Slot<'a> {
+    _first_backup: Option<SemaphorePermit<'a>>,
+    _slot: Option<SemaphorePermit<'a>>,
+}
+
+impl UploadPool {
+    async fn slot(&self, first_backup: bool) -> Slot<'_> {
+        // The semaphores are never closed, so acquiring cannot fail.
+        let first = if first_backup { self.first_backups.acquire().await.ok() } else { None };
+        Slot { _first_backup: first, _slot: self.slots.acquire().await.ok() }
+    }
+}
+
 pub struct EngineHandle {
     commands: mpsc::UnboundedSender<Command>,
     status: watch::Receiver<StatusSnapshot>,
@@ -121,6 +149,7 @@ pub fn start<D: DriveApi + 'static, N: Network>(
     network: N,
     timing: Timing,
     paused: bool,
+    pool: Arc<UploadPool>,
 ) -> EngineHandle {
     let (commands, command_rx) = mpsc::unbounded_channel();
     let (events, event_rx) = mpsc::unbounded_channel();
@@ -130,10 +159,12 @@ pub fn start<D: DriveApi + 'static, N: Network>(
         last_backup_at: None,
         local_folder: Some(backup.root.display().to_string()),
         destination: Some(backup.destination.display_path.clone()),
+        folders: Vec::new(),
+        subject: None,
     });
     let now = Instant::now();
     let engine = Engine {
-        shared: Arc::new(Shared { drive, store, backup, timing, files_done: AtomicU64::new(0), bytes_done: AtomicU64::new(0) }),
+        shared: Arc::new(Shared { drive, store, backup, timing, pool, files_done: AtomicU64::new(0), bytes_done: AtomicU64::new(0) }),
         network,
         status: status_tx,
         events,
@@ -161,6 +192,7 @@ struct Shared<D> {
     store: Arc<SharedStore>,
     backup: Backup,
     timing: Timing,
+    pool: Arc<UploadPool>,
     files_done: AtomicU64,
     bytes_done: AtomicU64,
 }
@@ -574,6 +606,8 @@ impl<D: DriveApi + 'static, N: Network> Engine<D, N> {
             last_backup_at: last,
             local_folder: Some(shared.backup.root.display().to_string()),
             destination: Some(shared.backup.destination.display_path.clone()),
+            folders: Vec::new(),
+            subject: None,
         }
     }
 }
@@ -649,6 +683,7 @@ async fn run_pass<D: DriveApi>(shared: Arc<Shared<D>>, checks: Checks) -> PassRe
         queue.push_back(file.id);
     }
 
+    let first_backup = with_store(&shared.store, |s| s.last_backup_at(*set)).is_ok_and(|last| last.is_none());
     let queue = Mutex::new(queue);
     let report = Mutex::new(report);
     let worker = || async {
@@ -657,7 +692,10 @@ async fn run_pass<D: DriveApi>(shared: Arc<Shared<D>>, checks: Checks) -> PassRe
                 return;
             }
             let Some(id) = queue.lock().unwrap_or_else(std::sync::PoisonError::into_inner).pop_front() else { return };
-            let result = uploader.upload_file(id).await;
+            let result = {
+                let _slot = shared.pool.slot(first_backup).await;
+                uploader.upload_file(id).await
+            };
             let mut report = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let now = now_ms();
             let noted = match result {

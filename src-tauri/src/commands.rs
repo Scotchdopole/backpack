@@ -12,6 +12,8 @@ use crate::Shared;
 
 const DRIVE_STORAGE: &str = "https://drive.google.com/settings/storage";
 const DRIVE_TRASH: &str = "https://drive.google.com/drive/trash";
+const PRIVACY: &str = "https://scotchdopole.github.io/backpack/privacy.html";
+const SOURCE: &str = "https://github.com/Scotchdopole/backpack";
 
 /// Errors reach the interface as codes it turns into words (`copy.ts`).
 type Outcome = Result<(), String>;
@@ -50,6 +52,10 @@ pub async fn act(app: AppHandle, shared: State<'_, Shared>, action: String) -> O
             Some(path) => backpack.choose_folder(&path).await,
             None => Ok(()),
         },
+        "addFolder" => match pick_folder(&app).await {
+            Some(path) => backpack.add_folder(&path).await,
+            None => Ok(()),
+        },
         "connectGoogle" => backpack.connect().await,
         "cancelConnect" => {
             backpack.cancel_connect();
@@ -61,24 +67,48 @@ pub async fn act(app: AppHandle, shared: State<'_, Shared>, action: String) -> O
         }
         "skipStartAtLogin" => backpack.start_at_login_answered().await,
         "continueExistingBackup" => backpack.continue_existing().await,
-        "startNewBackup" => backpack.start_new().await,
+        "startNewBackup" => backpack.start_new(None).await,
         "pause" => backpack.pause().await,
         "resume" => backpack.resume().await,
         "disconnect" => backpack.disconnect().await,
         "openDriveStorage" => return open_url(&app, DRIVE_STORAGE),
         "openDriveTrash" => return open_url(&app, DRIVE_TRASH),
-        "openInDrive" => {
-            return match backpack.drive_folder_url() {
-                Ok(Some(url)) => open_url(&app, &url),
-                Ok(None) => Ok(()),
-                Err(error) => Err(code(&error)),
-            };
-        }
+        "openPrivacy" => return open_url(&app, PRIVACY),
+        "openSource" => return open_url(&app, SOURCE),
         "openLogs" => {
             let logs = shared.data_dir.join("logs");
             return app.opener().open_path(logs.to_string_lossy(), None::<&str>).map_err(failed);
         }
         unknown => return Err(failed(format!("unknown action {unknown}"))),
+    };
+    result.map_err(|error| {
+        log::warn!("{action}: {error}");
+        code(&error)
+    })
+}
+
+/// Something the user asked for one folder (`id` from the status's folder rows).
+#[tauri::command]
+pub async fn folder_act(app: AppHandle, shared: State<'_, Shared>, id: i64, action: String) -> Outcome {
+    let backpack = &shared.app;
+    let result = match action.as_str() {
+        "openInDrive" => {
+            return match backpack.drive_folder_url(id) {
+                Ok(Some(url)) => open_url(&app, &url),
+                Ok(None) => Ok(()),
+                Err(error) => Err(code(&error)),
+            };
+        }
+        "openFolder" => {
+            return match backpack.local_folder(id) {
+                Ok(Some(path)) => app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(failed),
+                Ok(None) => Ok(()),
+                Err(error) => Err(code(&error)),
+            };
+        }
+        "stop" => backpack.stop_folder(id).await,
+        "startNew" => backpack.start_new(Some(id)).await,
+        unknown => return Err(failed(format!("unknown folder action {unknown}"))),
     };
     result.map_err(|error| {
         log::warn!("{action}: {error}");

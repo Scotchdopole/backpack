@@ -2,10 +2,10 @@
   import DetailsView from "./components/DetailsView.svelte";
   import MainView from "./components/MainView.svelte";
   import TitleBar from "./components/TitleBar.svelte";
-  import type { Action } from "./lib/actions";
+  import type { Action, FolderAction } from "./lib/actions";
   import { errorText } from "./lib/copy";
   import type { Backend } from "./lib/shell";
-  import type { Details, StatusSnapshot } from "./lib/status";
+  import type { Details, FolderStatus, StatusSnapshot } from "./lib/status";
 
   let {
     backend,
@@ -27,6 +27,10 @@
   let view = $state(initialView);
   /** What went wrong with the last action, if anything. */
   let notice = $state<string | null>(null);
+  /** Settings always opens on Backup. */
+  let tab = $state<"backup" | "app">("backup");
+  /** A folder whose "Stop backing up" waits for a yes, on the main view. */
+  let stopping = $state<FolderStatus | null>(null);
 
   $effect(() =>
     backend.subscribe((next) => {
@@ -40,6 +44,7 @@
   }
 
   function showDetails() {
+    tab = "backup";
     view = "details";
     void refreshDetails();
   }
@@ -64,6 +69,18 @@
     if (view === "details") void refreshDetails();
   }
 
+  async function folderAct(id: number, action: FolderAction) {
+    notice = null;
+    const error = await backend.folderAct(id, action);
+    if (error) notice = errorText(error);
+    if (view === "details") void refreshDetails();
+  }
+
+  function askStop(folder: FolderStatus | null) {
+    stopping = folder;
+    if (folder) view = "main";
+  }
+
   async function setStartAtLogin(enabled: boolean) {
     const error = await backend.setStartAtLogin(enabled);
     if (error) notice = errorText(error);
@@ -76,10 +93,10 @@
 
   <div class="panes" class:showing-details={view === "details"}>
     <div class="pane" inert={view !== "main"}>
-      <MainView {snapshot} {now} {notice} {act} />
+      <MainView {snapshot} {now} {notice} {act} {folderAct} {stopping} onStop={askStop} />
     </div>
     <div class="pane" inert={view !== "details"}>
-      <DetailsView {snapshot} {details} {now} {act} {setStartAtLogin} />
+      <DetailsView {snapshot} {details} {now} bind:tab {act} {folderAct} onStop={askStop} {setStartAtLogin} />
     </div>
   </div>
 </div>
@@ -97,7 +114,8 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 100% 100%;
-    overflow: hidden;
+    /* clip, not hidden: nothing can scroll the panes sideways. */
+    overflow: clip;
   }
 
   .pane {

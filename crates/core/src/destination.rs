@@ -93,6 +93,27 @@ pub fn name_for(local_root: &Path) -> String {
     }
 }
 
+/// The Drive name for a newly added folder, unique among Backpack's folders
+/// (`taken`, compared without case): its own name, then with its drive letter
+/// (`Photos (D)`), then with its parent's name (`Photos (Home)`), then numbered.
+pub fn unique_name(local_root: &Path, taken: &[String]) -> String {
+    let base = name_for(local_root);
+    let free = |candidate: &String| !taken.iter().any(|name| name.to_lowercase() == candidate.to_lowercase());
+    let letter = match local_root.components().next() {
+        Some(Component::Prefix(prefix)) => match prefix.kind() {
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Some(char::from(letter).to_string()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let parent = local_root.parent().and_then(Path::file_name).map(|name| name.to_string_lossy().into_owned());
+    std::iter::once(base.clone())
+        .chain(letter.into_iter().chain(parent).map(|tag| format!("{base} ({tag})")))
+        .chain((2..).map(|n| format!("{base} ({n})")))
+        .find(free)
+        .unwrap_or(base)
+}
+
 /// The oldest non-trashed `Backpack` folder at the top of My Drive, or a new one.
 async fn find_or_create_root(drive: &impl DriveApi) -> Result<DriveId, DriveError> {
     let my_drive = DriveId::my_drive();
@@ -205,5 +226,14 @@ mod tests {
         assert_eq!(name_for(Path::new(r"D:\Users\jiri\Documents")), "Documents");
         assert_eq!(name_for(Path::new(r"D:\")), "D drive");
         assert_eq!(name_for(Path::new(r"\\?\E:\")), "E drive");
+    }
+
+    #[test]
+    fn a_name_already_used_gets_the_drive_letter_then_the_parent_then_a_number() {
+        let taken = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        assert_eq!(unique_name(Path::new(r"D:\Photos"), &taken(&["Documents"])), "Photos");
+        assert_eq!(unique_name(Path::new(r"D:\Photos"), &taken(&["photos"])), "Photos (D)");
+        assert_eq!(unique_name(Path::new(r"C:\Home\Photos"), &taken(&["Photos", "Photos (C)"])), "Photos (Home)");
+        assert_eq!(unique_name(Path::new(r"C:\Home\Photos"), &taken(&["Photos", "Photos (C)", "Photos (Home)"])), "Photos (2)");
     }
 }

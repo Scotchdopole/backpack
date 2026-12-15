@@ -5,7 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Action } from "./actions";
+import type { Action, FolderAction } from "./actions";
 import type { Details, StatusSnapshot } from "./status";
 
 export const inShell = "__TAURI_INTERNALS__" in window;
@@ -26,6 +26,8 @@ export interface Backend {
   subscribe(update: (snapshot: StatusSnapshot) => void): () => void;
   /** Resolves to an error code (see `copy.ts`), or null when it went fine. */
   act(action: Action): Promise<string | null>;
+  /** The same, for one folder. */
+  folderAct(id: number, action: FolderAction): Promise<string | null>;
   details(): Promise<Details>;
   setStartAtLogin(enabled: boolean): Promise<string | null>;
 }
@@ -41,6 +43,7 @@ export const shellBackend: Backend = {
     return () => void stop.then((unlisten) => unlisten());
   },
   act: (action) => invoke("act", { action }).then(() => null, errorCode),
+  folderAct: (id, action) => invoke("folder_act", { id, action }).then(() => null, errorCode),
   details: () => invoke<Details>("details"),
   setStartAtLogin: (enabled) => invoke("set_start_at_login", { enabled }).then(() => null, errorCode),
 };

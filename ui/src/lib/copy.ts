@@ -1,7 +1,7 @@
 // Every sentence the main window can show for a state, in one place.
 // Plain words, no jargon: the user must understand the state at a glance.
 
-import type { BackupState, StatusSnapshot } from "./status";
+import type { BackupState, FolderStatus, StatusSnapshot } from "./status";
 import { ago } from "./format";
 
 export type Tone = "ok" | "busy" | "quiet" | "attention";
@@ -13,8 +13,20 @@ export interface StateCopy {
 }
 
 export function describe(snapshot: StatusSnapshot, now: number): StateCopy {
+  const copy = describeState(snapshot, now);
+  // With several folders, a problem with one of them names it.
+  if (snapshot.subject !== null && copy.tone === "attention") {
+    return { title: `${snapshot.subject} needs attention`, detail: `${copy.title}. ${copy.detail ?? ""}`.trim(), tone: "attention" };
+  }
+  return copy;
+}
+
+function describeState(snapshot: StatusSnapshot, now: number): StateCopy {
   const state: BackupState = snapshot.state;
-  const last = snapshot.lastBackupAt === null ? null : `Last backup ${ago(snapshot.lastBackupAt, now)}`;
+  const count = snapshot.folders.length;
+  const since = snapshot.lastBackupAt === null ? null : ago(snapshot.lastBackupAt, now);
+  const last =
+    since === null ? null : count > 1 ? `${count} folders · last backup ${since}` : `Last backup ${since}`;
 
   switch (state.kind) {
     case "setup":
@@ -108,11 +120,38 @@ export function describe(snapshot: StatusSnapshot, now: number): StateCopy {
   }
 }
 
+/** One folder's dot, and the short note its row shows (only when there is one). */
+export function folderLine(folder: FolderStatus): { tone: Tone; note: string | null } {
+  switch (folder.state.kind) {
+    case "upToDate":
+      return { tone: "ok", note: null };
+    case "initialBackup":
+    case "backingUp": {
+      const left = folder.progress ? folder.progress.filesTotal - folder.progress.filesDone : 0;
+      return { tone: "busy", note: left > 0 ? `${left.toLocaleString("en-US")} left` : null };
+    }
+    case "connecting":
+    case "setup":
+    case "confirmDestination":
+      return { tone: "busy", note: "Setting up" };
+    case "folderNotFound":
+      return { tone: "attention", note: "Not found" };
+    case "needsAttention":
+      return { tone: "attention", note: "Needs attention" };
+    default:
+      return { tone: "quiet", note: null };
+  }
+}
+
 /** What went wrong with an action, from the shell's error code. */
 export function errorText(code: string): string {
   switch (code) {
     case "notAFolder":
       return "That isn’t a folder. Choose a folder to back up.";
+    case "overlaps":
+      return "That folder is inside, or contains, a folder you already back up. Its files are backed up once already.";
+    case "systemFolder":
+      return "That folder belongs to Windows or to installed programs. Choose one of your own folders.";
     case "googleClientMissing":
       return "Backpack isn’t set up for Google yet: google-client.json is missing from %APPDATA%\\Backpack.";
     case "signInDenied":

@@ -161,3 +161,15 @@ A static download page and privacy policy in `site/`, published by GitHub Pages.
 app's design system (tokens, Geist, hairlines, one primary action) and the design skill's
 system rules and copy check, not its marketing-page machinery (photographs, effects,
 gate), as in D9. It shows a real screenshot of the app.
+
+## D31 — Several folders (Phase 8, user-approved)
+Each folder is its own backup set with its own engine and Drive folder; the controller
+combines their states (the one that matters most wins, a problem names its folder). A stopped
+folder keeps its set, so adding the path again continues into the same Drive folder; nothing
+in Drive changes when a folder is stopped. Folders inside or around a backed-up one, the system
+drive's root, the Windows and Program Files folders and Backpack's own data are refused. A
+name already used in Drive gets the drive letter, then the parent's name, then a number;
+Drive folders are never renamed. Uploads share one pool of three: a first backup may use two,
+so edits in folders already backed up always have a slot (a single folder's first backup
+therefore runs two uploads at once, not three). The upgrade from 0.1.0 keeps the newest set
+and marks older, unused ones stopped; nothing is uploaded again.

@@ -4,9 +4,9 @@
 
 # Backpack
 
-A one-way backup of one folder on your Windows PC to Google Drive.
+A one-way backup of your folders on your Windows PC to Google Drive.
 
-Backpack copies the folder you choose to `My Drive / Backpack / <folder>` and keeps that copy
+Backpack copies the folders you choose to `My Drive / Backpack / <folder>` and keeps those copies
 current. It never deletes, overwrites or downloads anything in your Drive.
 
 **[Download for Windows](https://github.com/Scotchdopole/backpack/releases/latest/download/Backpack-Setup.exe)**
@@ -27,7 +27,8 @@ unknown: choose *More info*, then *Run anyway*.
 
 ## How it works
 
-- Choose a folder and connect Google Drive; sign-in happens in your own browser.
+- Choose a folder and connect Google Drive; sign-in happens in your own browser. Add more folders
+  whenever you like; stopping one leaves its Drive copy where it is.
 - Close the window and Backpack keeps working from the notification area. A file is uploaded once it
   stops changing, and every upload is checked against Drive's checksum.
 - Renames and moves move the Drive copy. Pause whenever you like; on a metered connection it waits.

@@ -19,6 +19,25 @@ pub struct StatusSnapshot {
     pub local_folder: Option<String>,
     /// The destination path inside Google Drive, e.g. `Backpack › Documents`.
     pub destination: Option<String>,
+    /// Every folder being backed up, in the order they were added. With one
+    /// folder the fields above describe it; with several, the state above is
+    /// the one that matters most and the rows below say the rest.
+    pub folders: Vec<FolderStatus>,
+    /// With several folders: the folder the state is about, when it is about one.
+    pub subject: Option<String>,
+}
+
+/// One folder's row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderStatus {
+    pub id: i64,
+    /// Its name in Drive, e.g. `Photos (D)`.
+    pub name: String,
+    pub local_folder: String,
+    pub destination: Option<String>,
+    pub state: BackupState,
+    pub progress: Option<Progress>,
 }
 
 /// The one state the backup is in. Exactly one is shown at a time.
@@ -102,6 +121,15 @@ mod tests {
             last_backup_at: Some(1_765_000_000_000),
             local_folder: Some(r"D:\Documents".into()),
             destination: Some("Backpack › Documents".into()),
+            folders: vec![FolderStatus {
+                id: 1,
+                name: "Documents".into(),
+                local_folder: r"D:\Documents".into(),
+                destination: Some("Backpack › Documents".into()),
+                state: BackupState::UpToDate,
+                progress: None,
+            }],
+            subject: None,
         };
         assert_eq!(
             serde_json::to_value(&snapshot).unwrap(),
@@ -110,7 +138,16 @@ mod tests {
                 "progress": null,
                 "lastBackupAt": 1_765_000_000_000_i64,
                 "localFolder": "D:\\Documents",
-                "destination": "Backpack › Documents"
+                "destination": "Backpack › Documents",
+                "folders": [{
+                    "id": 1,
+                    "name": "Documents",
+                    "localFolder": "D:\\Documents",
+                    "destination": "Backpack › Documents",
+                    "state": { "kind": "upToDate" },
+                    "progress": null
+                }],
+                "subject": null
             })
         );
     }

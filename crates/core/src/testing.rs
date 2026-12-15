@@ -87,7 +87,7 @@ pub fn start_on(dir: tempfile::TempDir, root: PathBuf, drive: Arc<FakeDrive>, de
         destination: Destination { folder: destination.clone(), display_path: "Backpack › Docs".into() },
         skip: None,
     };
-    let handle = engine::start(drive.clone(), store.clone(), backup.clone(), network.clone(), timing(), false);
+    let handle = engine::start(drive.clone(), store.clone(), backup.clone(), network.clone(), timing(), false, Default::default());
     Running { dir, root, drive, store, backup, destination, network, handle }
 }
 
@@ -157,7 +157,7 @@ impl Running {
         meanwhile(&self.root, &self.drive);
         drop(self.store);
         let store = Arc::new(SharedStore::new(Store::open(&self.dir.path().join("backpack.sqlite")).unwrap()));
-        self.handle = engine::start(self.drive.clone(), store.clone(), self.backup.clone(), self.network.clone(), timing(), false);
+        self.handle = engine::start(self.drive.clone(), store.clone(), self.backup.clone(), self.network.clone(), timing(), false, Default::default());
         self.store = store;
         self
     }

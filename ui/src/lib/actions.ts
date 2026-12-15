@@ -3,6 +3,7 @@
 
 export type Action =
   | "chooseFolder"
+  | "addFolder"
   | "connectGoogle"
   | "cancelConnect"
   | "enableStartAtLogin"
@@ -13,7 +14,11 @@ export type Action =
   | "resume"
   | "openDriveStorage"
   | "openDriveTrash"
-  | "openInDrive"
   | "disconnect"
   | "openLogs"
+  | "openPrivacy"
+  | "openSource"
   | "showDetails";
+
+/** What the user can ask for one folder, by its id. */
+export type FolderAction = "openInDrive" | "openFolder" | "stop" | "startNew";

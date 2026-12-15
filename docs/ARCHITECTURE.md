@@ -38,8 +38,9 @@ commands in Phase 3–5.
 | `scan` | Walks the folder (exclusions, links, placeholders) and reconciles the records: new, modified, renamed/moved (Windows file ID), gone |
 | `upload` | Folders, renames/moves, content (multipart ≤ 5 MiB, resumable above), verification, keep-forever, re-upload of copies deleted in Drive |
 | `network` | Offline / metered / unmetered, from Windows |
-| `engine` | Watcher (`notify`), debounced and periodic scans, upload passes (3 at a time), pause, waiting states, status snapshots |
-| `app` | The flow around the engine: setup steps, sign-in, destination question, settings, pause, start/stop; `Details` for Settings |
+| `engine` | One per folder. Watcher (`notify`), debounced and periodic scans, upload passes (a shared pool of 3, first backups at most 2), pause, waiting states, status snapshots |
+| `app` | The flow around the engines: setup steps, sign-in, destination question, adding and stopping folders, settings, pause, start/stop; combines the folders' states into one snapshot; `Details` for Settings |
+| `folders` | Which folders may be added: no overlaps, no system drive root, Windows or Program Files folders |
 | `logs` | Local log file (`logs/backpack.log`, 1 MiB, 3 old files kept); never tokens |
 | `status` | The UI contract |
 
@@ -74,7 +75,7 @@ Files: `%APPDATA%\Backpack\google-client.json` (the user's OAuth client, see
 
 | Table | Holds |
 |---|---|
-| `backup_sets` | local root, Drive folder ID, last backup time, "continue existing" flag |
+| `backup_sets` | one row per folder: local root, Drive folder ID and name, last backup time, "continue existing" flag, stopped time |
 | `entries` | relative path, kind, present, Windows file ID, local size + mtime (+ when it last changed), Drive ID, Drive parent and name, uploaded size + mtime + MD5, create-attempted, failure + since |
 | `upload_sessions` | resumable session URI and the file version it is for — survives restarts |
 | `skipped` | links, online-only placeholders, unreadable folders, unsupported names |

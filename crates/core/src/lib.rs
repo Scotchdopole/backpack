@@ -9,6 +9,7 @@ pub mod auth;
 pub mod destination;
 pub mod drive;
 pub mod engine;
+pub mod folders;
 pub mod logs;
 pub mod network;
 pub mod relpath;
