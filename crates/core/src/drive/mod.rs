@@ -15,6 +15,7 @@ pub(crate) mod fake;
 
 use std::future::Future;
 
+use bytes::Bytes;
 use serde::Deserialize;
 
 pub use http::HttpDrive;
@@ -72,6 +73,23 @@ impl RemoteItem {
     }
 }
 
+/// Where uploaded content goes.
+#[derive(Debug, Clone, Copy)]
+pub enum UploadTarget<'a> {
+    /// A new file called `name` inside `parent`.
+    New { parent: &'a DriveId, name: &'a str },
+    /// A new revision of a file Backpack created earlier.
+    Existing(&'a DriveId),
+}
+
+/// The state of a resumable upload after a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChunkOutcome {
+    /// Drive holds the first `committed` bytes.
+    Incomplete { committed: u64 },
+    Complete(RemoteItem),
+}
+
 /// One page of a folder listing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
@@ -115,4 +133,34 @@ pub trait DriveApi: Send + Sync {
     fn find_folders(&self, parent: &DriveId, name: &str) -> impl Future<Output = Result<Vec<RemoteItem>, DriveError>> + Send;
 
     fn create_folder(&self, parent: &DriveId, name: &str) -> impl Future<Output = Result<RemoteItem, DriveError>> + Send;
+
+    /// Non-trashed files (not folders) called exactly `name` directly inside
+    /// `parent`, oldest first. Used only to find Backpack's own upload whose
+    /// answer was lost, so it is adopted rather than duplicated.
+    fn find_files(&self, parent: &DriveId, name: &str) -> impl Future<Output = Result<Vec<RemoteItem>, DriveError>> + Send;
+
+    /// Uploads `content` in one request (small files).
+    fn upload_small(&self, target: UploadTarget<'_>, content: Bytes) -> impl Future<Output = Result<RemoteItem, DriveError>> + Send;
+
+    /// Opens a resumable upload session for `size` bytes; returns its URI.
+    fn start_resumable(&self, target: UploadTarget<'_>, size: u64) -> impl Future<Output = Result<String, DriveError>> + Send;
+
+    /// Sends bytes `offset..offset + chunk.len()` of `total`.
+    fn upload_chunk(
+        &self,
+        session: &str,
+        offset: u64,
+        chunk: Bytes,
+        total: u64,
+    ) -> impl Future<Output = Result<ChunkOutcome, DriveError>> + Send;
+
+    /// Asks how much of a resumable upload Drive already holds.
+    fn upload_status(&self, session: &str, total: u64) -> impl Future<Output = Result<ChunkOutcome, DriveError>> + Send;
+
+    /// Renames and/or moves an item from folder `from` to folder `to`.
+    fn move_item(&self, id: &DriveId, from: &DriveId, to: &DriveId, name: &str) -> impl Future<Output = Result<RemoteItem, DriveError>> + Send;
+
+    /// Marks the file's current revision "keep forever", so Drive never
+    /// prunes it from the version history.
+    fn keep_head_revision(&self, id: &DriveId) -> impl Future<Output = Result<(), DriveError>> + Send;
 }

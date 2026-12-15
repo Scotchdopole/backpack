@@ -22,7 +22,8 @@ pub(crate) use secrets::MemorySecrets;
 pub use secrets::{CredentialManager, SecretStore};
 
 use loopback::Loopback;
-use pkce::{Pkce, random_token};
+use pkce::Pkce;
+pub(crate) use pkce::random_token;
 
 /// The only permission Backpack asks for: files it created itself.
 pub const DRIVE_FILE_SCOPE: &str = "https://www.googleapis.com/auth/drive.file";

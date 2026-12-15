@@ -30,26 +30,31 @@ commands in Phase 3–5.
 
 | Module | Responsibility |
 |---|---|
-| `auth` *(exists)* | OAuth 2.0 loopback + PKCE + state; refresh; refresh token in Windows Credential Manager |
-| `drive` *(exists: metadata)* | `DriveApi` trait, `HttpDrive`, retry/backoff, in-memory `FakeDrive` for tests. Uploads arrive in Phase 4. |
-| `destination` *(exists)* | Find or create `Backpack / <folder>`; detect trashed/missing; "(2)" naming for a fresh one |
-| `store` *(exists: backup set)* | SQLite (WAL, FULL sync), migrations by `user_version` |
-| `config` | Non-secret settings (start at login) |
-| `scan` | Initial and periodic reconciliation scans (size + mtime first, MD5 only when needed) |
-| `watch` | `notify` events → hints for the scanner; overflow triggers a full scan |
-| `plan` | Pure functions: local change + stored record → action. One-way rules live here. |
-| `upload` | Workers: stability check, MD5 while streaming, post-upload verification |
-| `engine` | Orchestration, state machine, pause, network conditions, snapshots |
-| `status` | The UI contract *(exists)* |
+| `auth` | OAuth 2.0 loopback + PKCE + state; refresh; refresh token in Windows Credential Manager |
+| `auth` | (above) |
+| `drive` | `DriveApi` trait, `HttpDrive`, retry/backoff, in-memory `FakeDrive` for tests |
+| `destination` | Find or create `Backpack / <folder>`; detect trashed/missing; "(2)" naming for a fresh one |
+| `store` | SQLite (WAL, FULL sync), migrations by `user_version`; per-item records |
+| `relpath` | Paths relative to the chosen root that cannot escape it |
+| `scan` | Walks the folder (exclusions, links, placeholders) and reconciles the records: new, modified, renamed/moved (Windows file ID), gone |
+| `upload` | Folders, renames/moves, content (multipart ≤ 5 MiB, resumable above), verification, keep-forever, re-upload of copies deleted in Drive |
+| `network` | Offline / metered / unmetered, from Windows |
+| `engine` | Watcher (`notify`), debounced and periodic scans, upload passes (3 at a time), pause, waiting states, status snapshots |
+| `status` | The UI contract |
 
 ## One-way by construction *(binding)*
 
 - The `DriveApi` trait (`crates/core/src/drive/mod.rs`) has **no** delete, trash,
   empty-trash or download methods. They cannot be called because they do not exist.
-  Phase 3 methods: account email, get, list children, find folders, create folder.
-- Content is only ever written to Drive file IDs recorded in Backpack's own database.
+  Its methods: account email, get, list children, find folders/files, create folder,
+  upload (new file or new revision), resumable upload session/chunk/status, move/rename,
+  keep head revision forever.
+- Content is only ever written to Drive file IDs recorded in Backpack's own database, or
+  as a new file inside a recorded folder.
 - The only metadata changes are: create folder, rename/move a Backpack-created file,
   mark a revision `keepForever`.
+- A local delete only marks the record "not present"; the record is kept, so the same
+  Drive file is reused if the path comes back.
 - Tests assert these invariants against the fake Drive.
 
 ## Google sign-in
@@ -68,23 +73,39 @@ Files: `%APPDATA%\Backpack\google-client.json` (the user's OAuth client, see
 
 | Table | Holds |
 |---|---|
-| `backup_sets` | local root, Drive folder ID |
-| `entries` | relative path, kind, Drive ID, size, mtime, Windows file ID, local MD5, last uploaded MD5, state |
-| `upload_sessions` | resumable session URI, bytes confirmed — survives restarts |
-| `issues` | path, kind, since |
-| `activity` | recent uploads for Settings → Recent |
+| `backup_sets` | local root, Drive folder ID, last backup time, "continue existing" flag |
+| `entries` | relative path, kind, present, Windows file ID, local size + mtime (+ when it last changed), Drive ID, Drive parent and name, uploaded size + mtime + MD5, create-attempted, failure + since |
+| `upload_sessions` | resumable session URI and the file version it is for — survives restarts |
+| `skipped` | links, online-only placeholders, unreadable folders, unsupported names |
+| `activity` | the last 20 uploads for Settings → Recent |
 
-## Uploading one file *(planned)*
+## Scanning
 
-1. Wait until size and mtime have been unchanged for ~3 s.
-2. If the entry has a Drive ID, read the remote MD5. If it differs from the last uploaded
-   MD5, mark the current head revision `keepForever` (Drive-edited copy preserved).
-3. Stream the file (multipart ≤ 5 MB, resumable 8 MiB chunks above), hashing as it goes.
-4. Re-stat the file; if it changed during upload, abandon and requeue.
-5. Compare Drive's returned MD5 with the local hash; record the result.
+Full scans at startup, every 30 minutes and on `Rescan` (the shell sends it after wake
+from sleep); between them, watcher events are gathered for 1 s and only the changed paths
+are scanned. Each observed item is matched, in order, to: the record at the same path
+(modified or replaced in place, case-only renames); a record with the same Windows file
+ID that left its old path (rename/move, folders carry their contents); a gone record at
+the same path (re-created: reuses its Drive copy); otherwise a new record. A folder that
+cannot be listed, or a root that vanishes mid-scan, marks nothing gone.
 
-Renames are matched by Windows file ID, then size + MD5. Retries use exponential backoff
-with jitter for 429, 403 rate-limit reasons and 5xx; three uploads run concurrently.
+## Uploading one file
+
+1. Only after size and mtime have been unchanged for 3 s; re-checked right before reading.
+2. Refuse anything that is no longer a regular local file inside the root (links swapped
+   in since the scan are caught by resolving the real path).
+3. If it has a Drive copy: deleted/trashed in Drive → forget it and upload anew. Edited in
+   Drive (MD5 differs from the last upload) → mark that head revision `keepForever`.
+   Same size as last upload and same MD5 → nothing to send.
+4. Upload (multipart ≤ 5 MiB; resumable 8 MiB chunks above, session saved before the
+   first byte, continued from Drive's committed offset after failures or restarts).
+5. Re-stat: changed while read → upload again once settled. Drive's MD5 must equal the
+   local MD5; only then is the upload recorded.
+
+Creates are never repeated after a timeout (the first may have succeeded); if a create's
+answer was lost, the next attempt adopts the unclaimed item of that name in that Backpack
+folder instead of creating a duplicate. Retries use exponential backoff with jitter for
+429, 403 rate-limit reasons and 5xx; three uploads run concurrently.
 
 ## Interface
 

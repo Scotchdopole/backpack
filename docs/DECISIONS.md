@@ -75,3 +75,34 @@ now with one table; Phase 4 adds tables as new migrations (`PRAGMA user_version`
 ## D15 — "Backup folder is gone" is its own state (Phase 3)
 A destination deleted forever (or no longer visible) is distinct from one in the trash: the
 user cannot restore it, so the only action offered is "Start a new backup folder".
+
+## D16 — Engine dependencies (Phase 4)
+- `notify` 9 (default features off): file-system events (ReadDirectoryChangesW).
+- `file-id`: Windows file IDs, to recognise renames and moves without re-uploading.
+- `md-5`: MD5, the checksum Drive reports, to verify uploads.
+- `bytes`: cheap, cloneable upload bodies (already in the tree through reqwest).
+- `windows` (`Networking_Connectivity` only): metered/offline state, as Windows sees it.
+
+## D17 — A file re-created at a deleted file's path becomes a new version (2026-12-15, Phase 4)
+User decision. The Drive copy of the deleted file is reused: identical content is not
+uploaded at all; different content is a normal new revision (Drive keeps the old one in
+its 30-day history).
+
+## D18 — Lost answers never create duplicates (Phase 4)
+A create (folder or file) is not repeated after a timeout. Before a retry, Backpack looks
+in that Backpack folder for an item of that name that no record owns, and adopts it.
+
+## D19 — Continuing an existing destination never overwrites (Phase 4)
+When the user continues an existing backup folder, local items are linked to Drive items
+of the same path, files only if their MD5 is identical. A different file of the same name
+stays untouched; the local one is uploaded beside it (Drive allows equal names).
+
+## D20 — Rename detection: path, then Windows file ID (Phase 4)
+Deviation from the plan's "file ID, then size + MD5": a size + MD5 fallback only helps
+moves across volumes into the folder and costs a full read of every candidate. Such a
+move is uploaded as a new file; the old Drive copy stays. A Drive copy the user moves
+elsewhere in Drive stays Backpack's: later versions still go to that same file.
+
+## D21 — No separate `plan` or `watch` modules (Phase 4)
+The one-way rules ended up as queries over the records (`store`) and the reconcile step
+(`scan`); the watcher is a few lines in `engine`. Separate modules would only forward.

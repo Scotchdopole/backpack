@@ -41,6 +41,7 @@ npm run tauri build -- --no-bundle
 cargo test --workspace
 cargo clippy --workspace --all-targets
 cargo run -p backpack-core --example connect_google   # real Google account check
+cargo run -p backpack-core --example backup_check     # real Drive backup check (test folder)
 ```
 Rust lives in `%USERPROFILE%\.cargo\bin`; MSVC Build Tools 2022 are required.
 

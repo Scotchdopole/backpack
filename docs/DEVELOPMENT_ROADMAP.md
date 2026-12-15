@@ -12,7 +12,7 @@ Requirements interview, stack, architecture, design direction, roadmap.
 - Custom title bar, fixed 420×560 dark window, strict CSP, minimal capabilities.
 - Documentation and `CLAUDE.md`.
 
-## Phase 3 — Google Drive integration ✅ (awaiting review)
+## Phase 3 — Google Drive integration ✅
 Delivered as tested library code plus a developer example (`connect_google`); the app's
 buttons are wired to it in Phase 5.
 - `docs/GOOGLE_SETUP.md`: Cloud project, OAuth desktop client, publish to Production.
@@ -21,11 +21,14 @@ buttons are wired to it in Phase 5.
 - Destination creation (`Backpack / <folder>`), adoption prompt, trashed/missing detection.
 - SQLite store started with the backup set.
 
-## Phase 4 — Backup engine
-- SQLite store and migrations; scanner; watcher; planner; upload workers.
+## Phase 4 — Backup engine ✅ (awaiting review)
+Delivered as tested library code plus a developer example (`backup_check`); the app
+starts the engine in Phase 5.
+- SQLite store and migrations; scanner; watcher; upload passes.
 - Stability check, MD5 verification, resumable uploads persisted across restarts.
-- Renames via file ID; keep-forever on Drive-edited copies; exclusions; issues.
-- Backoff, rate limits, offline and metered handling; periodic and wake-up scans.
+- Renames via file ID; keep-forever on Drive-edited copies; exclusions; skipped items.
+- Backoff, rate limits, offline and metered handling; periodic scans; `Rescan` for wake.
+- Continuing an existing destination (identical files linked, others uploaded beside).
 
 ## Phase 5 — UI integration
 - Wire snapshots and actions through Tauri commands/events.

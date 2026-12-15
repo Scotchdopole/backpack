@@ -30,6 +30,10 @@ Security is a design constraint in every phase, not a final step.
 ## Filesystem
 - All paths are resolved relative to the chosen root; anything that would resolve outside
   it (via `..`, links or junctions) is rejected. Symbolic links and junctions are skipped.
+  Right before a file is read, its real path is resolved again, so a folder replaced by a
+  junction after the scan cannot lead the upload outside the root.
+- Cloud placeholders (OneDrive "online-only") are never opened, so they are never
+  downloaded by reading them.
 - Remote names are never used to build local paths (nothing is ever downloaded).
 - Files are opened read-only with sharing that does not block other applications.
 

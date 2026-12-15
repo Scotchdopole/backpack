@@ -1,7 +1,7 @@
 //! Backpack's persistent state, in SQLite.
 //!
-//! Phase 3 holds only the backup set (local folder ↔ Drive destination).
-//! Phase 4 adds per-file records and upload sessions as new migrations.
+//! The backup set (local folder ↔ Drive destination), per-item records,
+//! resumable upload sessions, skipped items and recent activity.
 
 use std::path::{Path, PathBuf};
 
@@ -9,6 +9,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::destination::Destination;
 use crate::drive::DriveId;
+
+mod entries;
+pub use entries::{Entry, Kind, Pending, Stamp};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -30,6 +33,17 @@ pub struct Store {
     conn: Connection,
 }
 
+/// The store shared between the engine's tasks. Locked only for short,
+/// synchronous database work, never across an `.await`.
+pub type SharedStore = std::sync::Mutex<Store>;
+
+/// Runs `work` with the shared store. A panic elsewhere cannot leave SQLite
+/// half-written (transactions roll back), so a poisoned lock is still usable.
+pub fn with_store<T, E>(store: &SharedStore, work: impl FnOnce(&Store) -> Result<T, E>) -> Result<T, E> {
+    let guard = store.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    work(&guard)
+}
+
 /// Each entry upgrades the schema by one version. Never edit a shipped entry;
 /// append a new one.
 const MIGRATIONS: &[&str] = &[
@@ -41,6 +55,55 @@ const MIGRATIONS: &[&str] = &[
         drive_display_path TEXT,
         created_at         INTEGER NOT NULL DEFAULT (unixepoch())
     ) STRICT;",
+    // 2: what Backpack knows about each local item and its Drive copy.
+    "CREATE TABLE entries (
+        id               INTEGER PRIMARY KEY,
+        set_id           INTEGER NOT NULL REFERENCES backup_sets(id),
+        rel_path         TEXT NOT NULL,
+        path_key         TEXT NOT NULL,
+        parent_key       TEXT NOT NULL,
+        kind             TEXT NOT NULL CHECK (kind IN ('file', 'dir')),
+        present          INTEGER NOT NULL DEFAULT 1,
+        file_id          TEXT,
+        local_size       INTEGER,
+        local_mtime      INTEGER,
+        observed_at      INTEGER NOT NULL,
+        drive_id         TEXT,
+        remote_parent    TEXT,
+        remote_name      TEXT,
+        synced_size      INTEGER,
+        synced_mtime     INTEGER,
+        synced_md5       TEXT,
+        create_attempted INTEGER NOT NULL DEFAULT 0,
+        failing_since    INTEGER,
+        failure          TEXT
+    ) STRICT;
+    CREATE UNIQUE INDEX entries_present_path ON entries (set_id, path_key) WHERE present = 1;
+    CREATE INDEX entries_file_id ON entries (set_id, file_id);
+    CREATE INDEX entries_parent ON entries (set_id, parent_key);
+    CREATE TABLE upload_sessions (
+        entry_id   INTEGER PRIMARY KEY REFERENCES entries(id),
+        uri        TEXT NOT NULL,
+        size       INTEGER NOT NULL,
+        mtime      INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE skipped (
+        set_id   INTEGER NOT NULL REFERENCES backup_sets(id),
+        rel_path TEXT NOT NULL,
+        reason   TEXT NOT NULL,
+        PRIMARY KEY (set_id, rel_path)
+    ) STRICT;
+    CREATE TABLE activity (
+        id       INTEGER PRIMARY KEY,
+        set_id   INTEGER NOT NULL REFERENCES backup_sets(id),
+        rel_path TEXT NOT NULL,
+        at       INTEGER NOT NULL
+    ) STRICT;",
+    // 3: when everything was last backed up; whether to link local items to
+    // identical copies already in an existing destination ("continue it").
+    "ALTER TABLE backup_sets ADD COLUMN last_backup_at INTEGER;
+     ALTER TABLE backup_sets ADD COLUMN match_existing INTEGER NOT NULL DEFAULT 0;",
 ];
 
 impl Store {

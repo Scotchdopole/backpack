@@ -7,13 +7,18 @@
 pub mod auth;
 pub mod destination;
 pub mod drive;
+pub mod engine;
+pub mod network;
+pub mod relpath;
+pub mod scan;
 pub mod status;
 pub mod store;
+pub mod upload;
 
 use std::time::Duration;
 
 /// The HTTP client for all Google traffic: HTTPS only, sensible timeouts.
-/// Long uploads (Phase 4) set their own per-request timeouts.
+/// Uploads set their own, longer per-request timeouts.
 pub fn http_client() -> Result<reqwest::Client, reqwest::Error> {
     reqwest::Client::builder()
         .https_only(true)
@@ -27,4 +32,11 @@ pub fn http_client() -> Result<reqwest::Client, reqwest::Error> {
 /// `%APPDATA%\Backpack`.
 pub fn data_dir() -> Option<std::path::PathBuf> {
     std::env::var_os("APPDATA").map(|appdata| std::path::PathBuf::from(appdata).join("Backpack"))
+}
+
+/// Milliseconds since the Unix epoch: the clock for Backpack's records.
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX))
 }
