@@ -15,7 +15,10 @@ if (-not (Test-Path $ClientFile)) {
 }
 $env:BACKPACK_GOOGLE_CLIENT = Get-Content -Raw $ClientFile
 try {
+    # npm reports progress on stderr; only its exit code tells failure.
+    $ErrorActionPreference = "Continue"
     npm run tauri build
+    $ErrorActionPreference = "Stop"
     if ($LASTEXITCODE -ne 0) { throw "build failed" }
 } finally {
     Remove-Item Env:BACKPACK_GOOGLE_CLIENT
