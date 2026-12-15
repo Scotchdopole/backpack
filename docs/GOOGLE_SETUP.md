@@ -22,11 +22,17 @@ one-time setup, about 10 minutes. You only need a Google account.
 4. **Data access → Add or remove scopes** → filter for `drive.file` → tick
    `.../auth/drive.file` ("See, edit, create and delete only the specific Google Drive files
    you use with this app") → **Update** → **Save**. Add no other scopes.
-5. **Audience → Publish app → Confirm.** The status becomes *In production*.
-   - Why: in *Testing*, Google expires sign-ins after 7 days. `drive.file` is a
-     non-sensitive scope, so publishing needs no verification.
-   - When you sign in you may see "Google hasn't verified this app". That is expected
-     for a personal project: choose **Advanced → Go to Backpack**.
+5. **Audience → Test users → Add users** → your own Google address → **Save**.
+   While the app is in *Testing*, only listed test users can sign in; anyone else gets
+   "Access blocked … Error 403: access_denied".
+6. **Later, before relying on Backpack daily: publish.** In *Testing*, Google ends the
+   sign-in after 7 days, so Backpack would ask you to sign in again every week.
+   - Google requires an app name, support email, **homepage URL** and **privacy policy
+     URL** (both public pages) on the **Branding** page before **Audience → Publish app**
+     is allowed. Their domain may also need adding under *Authorized domains*.
+   - `drive.file` is a non-sensitive scope, so publishing should not need Google's review.
+   - Signing in may then show "Google hasn't verified this app". That is expected for a
+     personal project: choose **Advanced → Go to Backpack**.
 
 ## 4. Create the OAuth client
 1. **Clients → Create client** → Application type **Desktop app** → name `Backpack desktop`
